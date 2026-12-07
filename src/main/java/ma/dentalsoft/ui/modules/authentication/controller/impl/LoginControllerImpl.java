@@ -30,6 +30,11 @@ public class LoginControllerImpl implements LoginController {
     }
 
     @Override
+    public void prepareForLogout() {
+        if (view != null) view.prepareForLogout();
+    }
+
+    @Override
     public void onLoginRequested(String login, String password) {
         String lg = (login == null) ? "" : login.trim();
         String pw = (password == null) ? "" : password;
@@ -52,7 +57,7 @@ public class LoginControllerImpl implements LoginController {
         UserPrincipal principal = result.getPrincipal();
         view.rememberSuccessfulLogin(principal.login());
         Alert.success(view, "Bienvenue " + principal.getNomComplet());
-        view.dispose();
+        view.setVisible(false);
         onLoginSuccess(principal);
     }
 
@@ -67,6 +72,6 @@ public class LoginControllerImpl implements LoginController {
     @Override
     public void onLoginSuccess(UserPrincipal principal) {
         ConsoleLogger.info("Connexion réussie : " + principal.getNomComplet());
-        new MainWorkspaceFrame(principal, service).setVisible(true);
+        new MainWorkspaceFrame(principal, service, this).setVisible(true);
     }
 }

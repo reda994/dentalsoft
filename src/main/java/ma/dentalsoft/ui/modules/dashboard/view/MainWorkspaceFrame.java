@@ -2,7 +2,7 @@ package ma.dentalsoft.ui.modules.dashboard.view;
 
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
-import ma.dentalsoft.ui.modules.authentication.view.LoginUI;
+import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
 import ma.dentalsoft.ui.modules.authentication.view.UserProfileDialog;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
@@ -13,12 +13,14 @@ import java.awt.*;
 
 public class MainWorkspaceFrame extends JFrame {
     private final AuthService authService;
+    private final LoginController loginController;
     private UserPrincipal principal;
     private JButton userProfileBtn;
 
-    public MainWorkspaceFrame(UserPrincipal principal, AuthService authService) {
+    public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController) {
         this.principal = principal;
         this.authService = authService;
+        this.loginController = loginController;
 
         setTitle("DentalSoft V1.0 — Espace de Travail Cabinet Dentaire");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -59,7 +61,8 @@ public class MainWorkspaceFrame extends JFrame {
             if (Alert.confirm(this, "Voulez-vous vraiment fermer votre session ?")) {
                 authService.logout();
                 dispose();
-                new LoginUI(new ma.dentalsoft.ui.modules.authentication.controller.impl.LoginControllerImpl(authService)).setVisible(true);
+                loginController.prepareForLogout();
+                loginController.showLoginView();
             }
         });
 
