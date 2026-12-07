@@ -198,6 +198,12 @@ public class LoginUI extends JFrame {
         if (errorLabel != null) errorLabel.setText(" ");
     }
 
+    public void prepareForLogout() {
+        if (!rememberMeCheckBox.isSelected()) {
+            passwordPanel.setText("");
+        }
+    }
+
     public void showGlobalError(String message) {
         showError(message);
     }
