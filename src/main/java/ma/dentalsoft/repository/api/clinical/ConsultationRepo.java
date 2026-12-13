@@ -8,6 +8,7 @@ public interface ConsultationRepo {
     Consultation save(Consultation consultation);
     boolean update(Consultation consultation);
     Optional<Consultation> findById(Long id);
+    Optional<Long> findPatientIdByDossierId(Long idDossier);
     List<Consultation> findAll();
     List<Consultation> findValidated();
     boolean validateById(Long id);

@@ -3,6 +3,7 @@ package ma.dentalsoft.ui.modules.clinical;
 import ma.dentalsoft.config.ApplicationContext;
 import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.domain.enums.RoleType;
+import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.service.clinical.ClinicalModule;
 import ma.dentalsoft.service.shared.ServiceException;
 import ma.dentalsoft.ui.modules.clinical.controller.ClinicalController;
@@ -18,13 +19,15 @@ public final class ClinicalLauncher {
     private ClinicalLauncher() {
     }
 
-    public static void open() {
+    public static void open(UserPrincipal authenticatedPrincipal) {
         SwingUtilities.invokeLater(() -> {
-            var principal = SessionManager.getSession();
-            if (principal == null || principal.role() != RoleType.MEDECIN) {
+            if (authenticatedPrincipal == null || authenticatedPrincipal.role() != RoleType.MEDECIN
+                    || authenticatedPrincipal.privileges() == null
+                    || !authenticatedPrincipal.privileges().contains("CLINICAL_WRITE")) {
                 Alert.error(null, "Le module clinique est réservé au médecin connecté.");
                 return;
             }
+            SessionManager.setSession(authenticatedPrincipal);
             try {
                 Connection connection = ApplicationContext.getInstance().getBean(Connection.class);
                 if (connection == null || connection.isClosed())

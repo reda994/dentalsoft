@@ -68,6 +68,18 @@ public class ConsultationRepoImpl implements ConsultationRepo {
     }
 
     @Override
+    public Optional<Long> findPatientIdByDossierId(Long idDossier) {
+        if (idDossier == null) return Optional.empty();
+        String sql = "SELECT id_patient FROM dossiers_medicaux WHERE id_dossier = ?";
+        try (PreparedStatement statement = JdbcUtil.prepareStatement(connection, sql, false, idDossier);
+             ResultSet row = statement.executeQuery()) {
+            return row.next() ? Optional.of(row.getLong("id_patient")) : Optional.empty();
+        } catch (SQLException e) {
+            throw JdbcUtil.dataAccessException("Erreur pendant la recherche du patient lié au dossier", e);
+        }
+    }
+
+    @Override
     public List<Consultation> findAll() {
         return find("SELECT " + COLUMNS + " FROM consultations ORDER BY date_consultation DESC, id_consultation DESC");
     }

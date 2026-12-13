@@ -51,8 +51,6 @@ public class ClinicalWorkspaceFrame extends JFrame {
         setSize(1180, 760);
         setLocationRelativeTo(null);
         setContentPane(buildRoot());
-        refreshActesButton();
-        refreshConsultationsButton();
         consultationChoice.addActionListener(event -> {
             if (!updatingConsultationChoice) refreshSelectedInterventions();
         });

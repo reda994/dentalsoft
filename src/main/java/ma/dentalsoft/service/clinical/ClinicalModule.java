@@ -3,12 +3,18 @@ package ma.dentalsoft.service.clinical;
 import ma.dentalsoft.repository.mySql.clinical.ActeRepoImpl;
 import ma.dentalsoft.repository.mySql.clinical.ConsultationRepoImpl;
 import ma.dentalsoft.repository.mySql.clinical.InterventionRepoImpl;
+import ma.dentalsoft.repository.mySql.patient.DossierMedicalRepoImpl;
+import ma.dentalsoft.repository.mySql.patient.PatientRepoImpl;
 import ma.dentalsoft.service.clinical.api.ActeService;
 import ma.dentalsoft.service.clinical.api.ConsultationService;
 import ma.dentalsoft.service.clinical.api.InterventionService;
 import ma.dentalsoft.service.clinical.impl.ActeServiceImpl;
 import ma.dentalsoft.service.clinical.impl.ConsultationServiceImpl;
 import ma.dentalsoft.service.clinical.impl.InterventionServiceImpl;
+import ma.dentalsoft.service.clinical.impl.ValidatedConsultationLookup;
+import ma.dentalsoft.service.patient.api.PatientService;
+import ma.dentalsoft.service.patient.impl.PatientServiceImpl;
+import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
 
 import java.sql.Connection;
@@ -18,6 +24,7 @@ public final class ClinicalModule {
     private final ActeService acteService;
     private final ConsultationService consultationService;
     private final InterventionService interventionService;
+    private final ConsultationLookup consultationLookup;
 
     public ClinicalModule(Connection connection) {
         if (connection == null) throw new IllegalArgumentException("La connexion JDBC est obligatoire");
@@ -25,9 +32,12 @@ public final class ClinicalModule {
         var consultationRepo = new ConsultationRepoImpl(connection);
         var interventionRepo = new InterventionRepoImpl(connection);
         var transactionManager = new JdbcTransactionManager(connection);
+        PatientService patientService = new PatientServiceImpl(
+                new PatientRepoImpl(connection), new DossierMedicalRepoImpl(connection), transactionManager);
 
         acteService = new ActeServiceImpl(acteRepo);
-        consultationService = new ConsultationServiceImpl(consultationRepo);
+        consultationService = new ConsultationServiceImpl(consultationRepo, patientService, transactionManager);
+        consultationLookup = new ValidatedConsultationLookup(consultationService);
         interventionService = new InterventionServiceImpl(
                 interventionRepo, consultationRepo, acteRepo, transactionManager);
     }
@@ -35,4 +45,5 @@ public final class ClinicalModule {
     public ActeService actes() { return acteService; }
     public ConsultationService consultations() { return consultationService; }
     public InterventionService interventions() { return interventionService; }
+    public ConsultationLookup consultationLookup() { return consultationLookup; }
 }
