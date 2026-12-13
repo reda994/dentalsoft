@@ -87,7 +87,7 @@ public final class UserProfileDialog extends JDialog {
         card.setPreferredSize(new Dimension(310, 0));
         card.setBorder(Theme.cardBorder());
 
-        JLabel avatar = new JLabel(profile.role() != null && profile.role().name().contains("MED") ? "👨‍⚕️" : "👤", JLabel.CENTER);
+        JLabel avatar = new JLabel(profile.roles() != null && profile.roles().contains(ma.dentalsoft.domain.enums.RoleType.MEDECIN) ? "👨‍⚕️" : "👤", JLabel.CENTER);
         avatar.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 60));
         avatar.setAlignmentX(Component.CENTER_ALIGNMENT);
 
@@ -96,7 +96,7 @@ public final class UserProfileDialog extends JDialog {
         name.setForeground(Theme.PRIMARY);
         name.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel role = new JLabel(profile.role() != null ? profile.role().name() : "AUCUN RÔLE", JLabel.CENTER);
+        JLabel role = new JLabel(roleNames(), JLabel.CENTER);
         role.setFont(Theme.font(Font.BOLD, 12));
         role.setForeground(Theme.ACCENT);
         role.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -115,6 +115,7 @@ public final class UserProfileDialog extends JDialog {
 
         StringJoiner sj = new StringJoiner(", ");
         if (profile.privileges() != null) profile.privileges().forEach(sj::add);
+        card.add(createSessionRow("Rôles", roleNames()));
         card.add(createSessionRow("Privilèges", sj.length() == 0 ? "Standard" : sj.toString()));
 
         card.add(Box.createVerticalGlue());
@@ -166,7 +167,7 @@ public final class UserProfileDialog extends JDialog {
         card.add(heading);
         card.add(Box.createVerticalStrut(14));
 
-        card.add(createProRow("Rôle applicatif", profile.role() != null ? profile.role().name() : "Standard"));
+        card.add(createProRow("Rôles applicatifs", roleNames()));
         card.add(createProRow("Date de naissance", Theme.formatDate(profile.dateNaissance())));
 
         if (profile.informationsProfessionnelles() != null) {
@@ -226,6 +227,12 @@ public final class UserProfileDialog extends JDialog {
         line.add(k, BorderLayout.WEST);
         line.add(v, BorderLayout.CENTER);
         return line;
+    }
+
+    private String roleNames() {
+        return profile.roles() == null || profile.roles().isEmpty()
+                ? (profile.role() == null ? "AUCUN RÔLE" : profile.role().name())
+                : String.join(", ", profile.roles().stream().map(Enum::name).toList());
     }
 
     private void fillFields() {

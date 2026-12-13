@@ -59,6 +59,7 @@ public final class RowMappers {
 
         utilisateur.setLogin(resultSet.getString("login"));
         utilisateur.setMotDePasse(resultSet.getString("mot_de_passe"));
+        try { utilisateur.setActif(resultSet.getBoolean("actif")); } catch (SQLException ignored) {}
 
         try {
             var lastLogin = resultSet.getTimestamp("last_login_date");

@@ -378,5 +378,6 @@ CREATE TABLE IF NOT EXISTS charges (
     CONSTRAINT fk_charges_cabinet FOREIGN KEY (id_cabinet)
         REFERENCES cabinet_medical (id_cabinet) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_charges_auteur FOREIGN KEY (id_auteur)
-        REFERENCES utilisateurs (id_utilisateur) ON DELETE RESTRICT ON UPDATE RESTRICT
+        REFERENCES utilisateurs (id_utilisateur) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_charges_montant CHECK (montant > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
