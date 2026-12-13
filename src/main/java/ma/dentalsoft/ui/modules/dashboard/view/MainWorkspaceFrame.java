@@ -1,9 +1,12 @@
 package ma.dentalsoft.ui.modules.dashboard.view;
 
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
+import ma.dentalsoft.domain.enums.RoleType;
+import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
 import ma.dentalsoft.ui.modules.authentication.view.UserProfileDialog;
+import ma.dentalsoft.ui.modules.clinical.ClinicalLauncher;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
 
@@ -66,6 +69,11 @@ public class MainWorkspaceFrame extends JFrame {
             }
         });
 
+        if (principal.role() == RoleType.MEDECIN && SessionManager.hasPrivilege("CLINICAL_WRITE")) {
+            JButton clinicalButton = Theme.secondaryButton("Module clinique");
+            clinicalButton.addActionListener(e -> ClinicalLauncher.open());
+            rightPanel.add(clinicalButton);
+        }
         rightPanel.add(userProfileBtn);
         rightPanel.add(logoutBtn);
         header.add(rightPanel, BorderLayout.EAST);
