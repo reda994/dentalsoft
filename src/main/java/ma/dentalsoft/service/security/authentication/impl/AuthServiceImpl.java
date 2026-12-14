@@ -7,7 +7,9 @@ import java.util.Map;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import ma.dentalsoft.domain.users.*;
+import ma.dentalsoft.domain.enums.RoleType;
 import ma.dentalsoft.dto.security.authentication.*;
+import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.repository.api.security.RoleRepo;
 import ma.dentalsoft.repository.api.security.UserRepo;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
@@ -63,12 +65,16 @@ public class AuthServiceImpl implements AuthService {
             ConsoleLogger.warn("Authentification refusée : identifiants incorrects");
             return AuthResult.failure("Login ou mot de passe incorrect");
         }
+        if (!Boolean.TRUE.equals(user.getActif())) {
+            ConsoleLogger.warn("Authentification refusée : identifiants incorrects");
+            return AuthResult.failure("Login ou mot de passe incorrect");
+        }
 
         // Étape 4 : récupérer et valider le rôle nécessaire à l'autorisation.
         var role = user.getRole();
         if (role == null) {
             var roles = roleDao.findRolesByUtilisateurId(user.getId());
-            role = roles.isEmpty() ? null : roles.getFirst();
+            role = roles.isEmpty() ? null : roles.get(0);
             user.setRole(role);
         }
         if (role == null || role.getType() == null) {
@@ -77,11 +83,16 @@ public class AuthServiceImpl implements AuthService {
         }
 
         // Étape 5 : charger les privilèges du rôle s'ils ne sont pas déjà présents.
-        List<String> privileges = role.getPrivileges();
-        if (privileges == null || privileges.isEmpty()) {
-            privileges = roleDao.getPrivileges(role.getId());
-            role.setPrivileges(privileges);
+        List<Role> assignedRoles = roleDao.findRolesByUtilisateurId(user.getId());
+        if (assignedRoles.isEmpty()) assignedRoles = List.of(role);
+        var privilegeSet = new java.util.LinkedHashSet<String>();
+        for (Role assignedRole : assignedRoles) {
+            List<String> rolePrivileges = roleDao.getPrivileges(assignedRole.getId());
+            if (rolePrivileges != null) privilegeSet.addAll(rolePrivileges);
         }
+        List<String> privileges = List.copyOf(privilegeSet);
+        if (!privileges.contains("AUTH_SESSION_MANAGE"))
+            return AuthResult.failure("Login ou mot de passe incorrect");
 
         // Étape 6 : conserver la connexion précédente puis horodater la session courante.
         var previousLogin = user.getLastLoginDate();
@@ -99,21 +110,26 @@ public class AuthServiceImpl implements AuthService {
                 user.getSexe(),
                 List.copyOf(privileges),
                 previousLogin,
-                sessionStartedAt
+                sessionStartedAt,
+                assignedRoles.stream().map(Role::getType).distinct().toList()
         );
 
         // Étape 8 : retourner le résultat d'authentification au contrôleur.
         ConsoleLogger.info("Authentification réussie ^_^");
         currentPrincipal = principal;
+        SessionManager.setSession(principal);
         return AuthResult.success(principal);
     }
 
     @Override public void logout() {
         currentPrincipal = null;
+        SessionManager.clear();
         ConsoleLogger.info("Session utilisateur terminée");
     }
 
-    @Override public UserPrincipal getCurrentPrincipal() { return currentPrincipal; }
+    @Override public UserPrincipal getCurrentPrincipal() {
+        return currentPrincipal != null && SessionManager.isAuthenticated() ? currentPrincipal : null;
+    }
 
     @Override public UserProfileDto getCurrentProfile() {
         var user = requireCurrentUser();
@@ -124,10 +140,12 @@ public class AuthServiceImpl implements AuthService {
         if (request == null || request.nom() == null || request.nom().isBlank()) {
             throw new ServiceException("Le nom est obligatoire");
         }
-        if (request.email() != null && !request.email().isBlank()
-                && !request.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+        if (request.email() == null || request.email().isBlank()) throw new ServiceException("L'adresse email est obligatoire");
+        if (!request.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
             throw new ServiceException("Adresse email invalide");
         }
+        if (request.dateNaissance() != null && request.dateNaissance().isAfter(java.time.LocalDate.now()))
+            throw new ServiceException("La date de naissance ne peut pas être dans le futur");
         var user = requireCurrentUser();
         user.setNom(request.nom().trim()); user.setPrenom(clean(request.prenom()));
         user.setEmail(clean(request.email())); user.setAdresse(clean(request.adresse()));
@@ -136,7 +154,8 @@ public class AuthServiceImpl implements AuthService {
         if (!userDao.update(user)) throw new ServiceException("Le profil n'a pas été modifié");
         currentPrincipal = new UserPrincipal(user.getId(), user.getNom(), user.getEmail(),
                 user.getLogin(), currentPrincipal.role(), user.getSexe(), currentPrincipal.privileges(),
-                currentPrincipal.previousLoginAt(), currentPrincipal.sessionStartedAt());
+                currentPrincipal.previousLoginAt(), currentPrincipal.sessionStartedAt(), currentPrincipal.roles());
+        SessionManager.setSession(currentPrincipal);
         return toProfile(user);
     }
 
@@ -161,23 +180,31 @@ public class AuthServiceImpl implements AuthService {
 
     private Utilisateur requireCurrentUser() {
         var principal = currentPrincipal;
-        if (principal == null) throw new ServiceException("Aucune session utilisateur active");
+        if (principal == null || !SessionManager.isAuthenticated()) throw new ServiceException("Aucune session utilisateur active");
+        boolean mayManageProfile = roleDao.findRolesByUtilisateurId(principal.id()).stream()
+                .anyMatch(role -> roleDao.getPrivileges(role.getId()).contains("PROFILE_SELF_MANAGE"));
+        if (!mayManageProfile)
+            throw new ServiceException("Accès refusé : privilège PROFILE_SELF_MANAGE requis");
         var user = userDao.findById(principal.id());
-        if (user == null) throw new ServiceException("Utilisateur connecté introuvable");
+        if (user == null || !Boolean.TRUE.equals(user.getActif())) {
+            logout();
+            throw new ServiceException("La session utilisateur n'est plus valide");
+        }
         return user;
     }
 
     private UserProfileDto toProfile(Utilisateur user) {
         var details = professionalDetails(user);
-        var privilegeLabels = List.<String>of();
-        if (currentPrincipal != null && currentPrincipal.role() != null) {
-            var role = roleDao.findByType(currentPrincipal.role());
-            if (role != null) privilegeLabels = List.copyOf(roleDao.getPrivilegeLabels(role.getId()));
-        }
+        var labels = new java.util.LinkedHashSet<String>();
+        var assignedRoles = currentPrincipal == null ? List.<Role>of() : roleDao.findRolesByUtilisateurId(user.getId());
+        for (Role role : assignedRoles) labels.addAll(roleDao.getPrivilegeLabels(role.getId()));
+        var privilegeLabels = List.copyOf(labels);
+        var userRoles = assignedRoles.stream().map(Role::getType).distinct().toList();
         return new UserProfileDto(user.getId(), user.getNom(), user.getPrenom(), user.getEmail(),
                 user.getAdresse(), user.getCin(), user.getTel(), user.getSexe(), user.getLogin(),
                 user.getDateNaissance(), user.getAvatar(),
                 currentPrincipal == null ? null : currentPrincipal.role(),
+                userRoles,
                 currentPrincipal == null ? user.getLastLoginDate() : currentPrincipal.previousLoginAt(),
                 currentPrincipal == null ? null : currentPrincipal.sessionStartedAt(),
                 privilegeLabels,

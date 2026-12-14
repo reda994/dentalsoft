@@ -234,7 +234,7 @@ public class RoleRepoImpl implements RoleRepo {
 
     private Role findFirstRole(String sql, Object... parameters) {
         var roles = findRoles(sql, parameters);
-        return roles.isEmpty() ? null : roles.getFirst();
+        return roles.isEmpty() ? null : roles.get(0);
     }
 
     private List<Role> findRoles(String sql, Object... parameters) {
