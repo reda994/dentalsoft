@@ -143,8 +143,8 @@ public class MainWorkspaceFrame extends JFrame {
         JButton cancel = Theme.secondaryButton("Annuler"); cancel.setEnabled(principal.role() == RoleType.SECRETAIRE); cancel.addActionListener(e -> changeSelectedStatus("ANNULE"));
         JButton absent = Theme.secondaryButton("Marquer absent"); absent.setEnabled(principal.role() == RoleType.SECRETAIRE); absent.addActionListener(e -> changeSelectedStatus("ABSENT"));
         JButton arrived = Theme.secondaryButton("Enregistrer l'arrivée"); arrived.setEnabled(principal.role() == RoleType.SECRETAIRE); arrived.addActionListener(e -> changeSelectedStatus("ARRIVE"));
-        JButton start = Theme.secondaryButton("Démarrer consultation"); start.addActionListener(e -> changeSelectedStatus("EN_COURS"));
-        JButton finish = Theme.secondaryButton("Terminer consultation"); finish.addActionListener(e -> changeSelectedStatus("TERMINE"));
+        JButton start = Theme.secondaryButton("Démarrer consultation"); start.setEnabled(principal.role() == RoleType.MEDECIN); start.addActionListener(e -> changeSelectedStatus("EN_COURS"));
+        JButton finish = Theme.secondaryButton("Terminer consultation"); finish.setEnabled(principal.role() == RoleType.MEDECIN); finish.addActionListener(e -> changeSelectedStatus("TERMINE"));
         filters.add(new JLabel("Date (AAAA-MM-JJ)")); filters.add(dateFilter); filters.add(new JLabel("Médecin")); filters.add(doctorFilter); filters.add(new JLabel("Statut")); filters.add(statusFilter);
         for (JButton b : new JButton[]{refresh, add, edit, confirm, cancel, arrived, absent, start, finish}) filters.add(b);
         panel.add(filters, BorderLayout.NORTH);
@@ -160,7 +160,7 @@ public class MainWorkspaceFrame extends JFrame {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT)); actions.setBackground(Theme.SURFACE);
         JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshQueue());
         JButton arrived = Theme.primaryButton("Enregistrer l'arrivée"); arrived.setEnabled(principal.role() == RoleType.SECRETAIRE); arrived.addActionListener(e -> queueTransition("ARRIVE"));
-        JButton start = Theme.secondaryButton("Démarrer consultation"); start.addActionListener(e -> queueTransition("EN_COURS"));
+        JButton start = Theme.secondaryButton("Démarrer consultation"); start.setEnabled(principal.role() == RoleType.MEDECIN); start.addActionListener(e -> queueTransition("EN_COURS"));
         actions.add(refresh); actions.add(arrived); actions.add(start); panel.add(actions, BorderLayout.NORTH);
         queueModel = model("ID", "Patient", "Médecin", "Début prévu", "Arrivée", "Statut"); queueTable = new JTable(queueModel); queueTable.setDefaultEditor(Object.class, null); queueTable.setAutoCreateRowSorter(true); panel.add(new JScrollPane(queueTable), BorderLayout.CENTER);
         refreshQueue(); return panel;
@@ -190,12 +190,12 @@ public class MainWorkspaceFrame extends JFrame {
 
     private void refreshAgenda() {
         if (agendaModel == null) return;
+        agendaModel.setRowCount(0);
         try {
             LocalDate date = LocalDate.parse(dateFilter.getText().trim());
             String doctor = selectedId(doctorFilter);
             String status = (String) statusFilter.getSelectedItem();
             String sql = "SELECT r.id_rdv,p.nom,p.prenom,u.prenom AS med_prenom,u.nom AS med_nom,r.debut,r.fin,r.motif,r.statut FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier JOIN patients p ON p.id_patient=d.id_patient JOIN utilisateurs u ON u.id_utilisateur=r.id_medecin WHERE r.debut>=? AND r.debut<?" + (principal.role() == RoleType.MEDECIN ? " AND r.id_medecin=?" : "") + (doctor == null ? "" : " AND r.id_medecin=?") + ("Tous".equals(status) ? "" : " AND r.statut=?") + " ORDER BY r.debut";
-            agendaModel.setRowCount(0);
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
                 int i=1; ps.setObject(i++, date.atStartOfDay()); ps.setObject(i++, date.plusDays(1).atStartOfDay());
                 if (principal.role() == RoleType.MEDECIN) ps.setLong(i++, principal.id());
@@ -225,31 +225,51 @@ public class MainWorkspaceFrame extends JFrame {
         loadDoctors(doctors);
         JTextField date=new JTextField(LocalDate.now().toString()),start=new JTextField("09:00"),end=new JTextField("09:30"),reason=new JTextField();
         Object[] form={"Patient (dossier médical existant)",patients,"Médecin",doctors,"Date (AAAA-MM-JJ)",date,"Début (HH:MM)",start,"Fin (HH:MM)",end,"Motif",reason};
-        if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_patient,r.id_medecin,r.debut,r.fin,r.motif FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier WHERE r.id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next())return;selectComboId(patients,rs.getLong(1));selectComboId(doctors,rs.getLong(2));LocalDateTime a=rs.getTimestamp(3).toLocalDateTime(),b=rs.getTimestamp(4).toLocalDateTime();date.setText(a.toLocalDate().toString());start.setText(a.toLocalTime().toString());end.setText(b.toLocalTime().toString());reason.setText(rs.getString(5));}catch(SQLException ex){showError("Lecture du rendez-vous impossible",ex);return;}}
+        if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_patient,r.id_medecin,r.debut,r.fin,r.motif FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier WHERE r.id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next())return;if(!selectComboId(patients,rs.getLong(1))||!selectComboId(doctors,rs.getLong(2))){Alert.error(this,"Le patient est archivé ou le médecin est inactif; ce rendez-vous ne peut pas être modifié avec les sélections disponibles.");return;}LocalDateTime a=rs.getTimestamp(3).toLocalDateTime(),b=rs.getTimestamp(4).toLocalDateTime();date.setText(a.toLocalDate().toString());start.setText(a.toLocalTime().toString());end.setText(b.toLocalTime().toString());reason.setText(rs.getString(5));}catch(SQLException ex){showError("Lecture du rendez-vous impossible",ex);return;}}
         if(JOptionPane.showConfirmDialog(this,form,id==0?"Nouveau rendez-vous":"Modifier le rendez-vous",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
             long patient=parseComboId(patients),doctor=parseComboId(doctors); LocalDate day=LocalDate.parse(date.getText().trim()); LocalTime t1=LocalTime.parse(start.getText().trim()),t2=LocalTime.parse(end.getText().trim()); LocalDateTime from=day.atTime(t1),to=day.atTime(t2);
             if(!to.isAfter(from))throw new IllegalArgumentException("L'heure de fin doit être postérieure au début.");
-            if(from.isBefore(LocalDateTime.now()) && id==0)throw new IllegalArgumentException("Un nouveau rendez-vous doit être planifié à une date et une heure futures.");
-            validateDoctor(doctor); long dossier=findPatientDossier(patient); if(dossier==0)throw new IllegalArgumentException("Ce patient ne possède pas de dossier médical. La relation rdv exige un id_dossier; aucun dossier ne sera créé automatiquement.");
-            validateNoConflict(doctor,from,to,id);
-            transactionManager.execute(()->{String sql=id==0?"INSERT INTO rdv(id_dossier,id_medecin,debut,fin,motif,statut) VALUES(?,?,?,?,?,'PLANIFIE')":"UPDATE rdv SET id_dossier=?,id_medecin=?,debut=?,fin=?,motif=? WHERE id_rdv=? AND statut NOT IN ('ANNULE','TERMINE','ABSENT')";try(PreparedStatement ps=connection.prepareStatement(sql)){ps.setLong(1,dossier);ps.setLong(2,doctor);ps.setObject(3,from);ps.setObject(4,to);ps.setString(5,reason.getText().trim());if(id!=0)ps.setLong(6,id);if(ps.executeUpdate()==0)throw new IllegalArgumentException("Rendez-vous introuvable ou non modifiable.");}return null;});
+            if(from.isBefore(LocalDateTime.now()))throw new IllegalArgumentException("Le rendez-vous doit être planifié à une date et une heure futures.");
+            if(reason.getText().length()>500)throw new IllegalArgumentException("Le motif ne peut pas dépasser 500 caractères.");
+            transactionManager.execute(()->{
+                validateDoctor(doctor);
+                long dossier=findPatientDossier(patient);
+                if(dossier==0)throw new IllegalArgumentException("Ce patient ne possède pas de dossier médical. La relation rdv exige un id_dossier; aucun dossier ne sera créé automatiquement.");
+                validateNoConflict(doctor,patient,from,to,id);
+                String sql=id==0?"INSERT INTO rdv(id_dossier,id_medecin,debut,fin,motif,statut) VALUES(?,?,?,?,?,'PLANIFIE')":"UPDATE rdv SET id_dossier=?,id_medecin=?,debut=?,fin=?,motif=? WHERE id_rdv=? AND statut IN ('PLANIFIE','CONFIRME')";
+                try(PreparedStatement ps=connection.prepareStatement(sql)){
+                    ps.setLong(1,dossier);ps.setLong(2,doctor);ps.setObject(3,from);ps.setObject(4,to);ps.setString(5,reason.getText().trim());if(id!=0)ps.setLong(6,id);
+                    if(ps.executeUpdate()==0)throw new IllegalArgumentException("Rendez-vous introuvable ou non modifiable.");
+                }
+                return null;
+            });
             refreshAgenda();refreshQueue();
         }catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Enregistrement impossible":ex.getMessage());}
     }
 
     private void validateDoctor(long doctor)throws SQLException{
-        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT 1 FROM utilisateurs u JOIN medecins m ON m.id_utilisateur=u.id_utilisateur JOIN utilisateur_roles ur ON ur.id_utilisateur=u.id_utilisateur JOIN roles ro ON ro.id_role=ur.id_role WHERE u.id_utilisateur=? AND u.actif=TRUE AND ro.type='MEDECIN'",false,doctor);ResultSet rs=ps.executeQuery()){if(!rs.next())throw new IllegalArgumentException("Médecin inexistant, inactif ou sans rôle MEDECIN.");}
+        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT 1 FROM utilisateurs u JOIN medecins m ON m.id_utilisateur=u.id_utilisateur JOIN utilisateur_roles ur ON ur.id_utilisateur=u.id_utilisateur JOIN roles ro ON ro.id_role=ur.id_role WHERE u.id_utilisateur=? AND u.actif=TRUE AND ro.type='MEDECIN' FOR UPDATE",false,doctor);ResultSet rs=ps.executeQuery()){if(!rs.next())throw new IllegalArgumentException("Médecin inexistant, inactif ou sans rôle MEDECIN.");}
     }
 
     private long findPatientDossier(long patient)throws SQLException{
-        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_dossier FROM dossiers_medicaux d JOIN patients p ON p.id_patient=d.id_patient WHERE p.id_patient=? AND p.archive=FALSE",false,patient);ResultSet rs=ps.executeQuery()){return rs.next()?rs.getLong(1):0;}
+        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_dossier FROM dossiers_medicaux d JOIN patients p ON p.id_patient=d.id_patient WHERE p.id_patient=? AND p.archive=FALSE FOR UPDATE",false,patient);ResultSet rs=ps.executeQuery()){return rs.next()?rs.getLong(1):0;}
     }
 
-    private void validateNoConflict(long doctor,LocalDateTime from,LocalDateTime to,long excluding)throws SQLException{
-        String suffix=excluding==0?"":" AND id_rdv<>?";
-        try(PreparedStatement ps=connection.prepareStatement("SELECT COUNT(*) FROM rdv WHERE id_medecin=? AND statut NOT IN ('ANNULE','ABSENT') AND debut<? AND fin>?"+suffix)){ps.setLong(1,doctor);ps.setObject(2,to);ps.setObject(3,from);if(excluding!=0)ps.setLong(4,excluding);try(ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Chevauchement avec un rendez-vous actif.");}}
-        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT COUNT(*) FROM indisponibilites WHERE id_medecin=? AND actif=TRUE AND debut<? AND fin>?",false,doctor,to,from);ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Le médecin est indisponible sur cette période.");}
+    private void validateNoConflict(long doctor,long patient,LocalDateTime from,LocalDateTime to,long excluding)throws SQLException{
+        String exclusion=excluding==0?"":" AND r.id_rdv<>?";
+        String active="r.statut IN ('PLANIFIE','CONFIRME','ARRIVE','EN_COURS')";
+        try(PreparedStatement ps=connection.prepareStatement("SELECT COUNT(*) FROM rdv r WHERE r.id_medecin=? AND "+active+" AND r.debut<? AND r.fin>?"+exclusion)){
+            ps.setLong(1,doctor);ps.setObject(2,to);ps.setObject(3,from);if(excluding!=0)ps.setLong(4,excluding);
+            try(ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Chevauchement avec un rendez-vous actif du médecin.");}
+        }
+        try(PreparedStatement ps=connection.prepareStatement("SELECT COUNT(*) FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier WHERE d.id_patient=? AND "+active+" AND r.debut<? AND r.fin>?"+exclusion)){
+            ps.setLong(1,patient);ps.setObject(2,to);ps.setObject(3,from);if(excluding!=0)ps.setLong(4,excluding);
+            try(ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Le patient a déjà un rendez-vous actif sur cette période.");}
+        }
+        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT COUNT(*) FROM indisponibilites WHERE id_medecin=? AND actif=TRUE AND debut<? AND fin>?",false,doctor,to,from);ResultSet rs=ps.executeQuery()){
+            rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Le médecin est indisponible sur cette période.");
+        }
     }
 
     private void editSelectedAppointment(){int row=agendaTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez un rendez-vous.");return;}editAppointment(Long.parseLong(agendaModel.getValueAt(agendaTable.convertRowIndexToModel(row),0).toString()));}
@@ -257,10 +277,12 @@ public class MainWorkspaceFrame extends JFrame {
     private void queueTransition(String target){int row=queueTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez un patient.");return;}changeStatus(Long.parseLong(queueModel.getValueAt(queueTable.convertRowIndexToModel(row),0).toString()),target);}
 
     private void changeStatus(long id,String target){
-        try{transactionManager.execute(()->{String current;long doctor;try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT statut,id_medecin FROM rdv WHERE id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next())throw new IllegalArgumentException("Rendez-vous introuvable.");current=rs.getString(1);doctor=rs.getLong(2);}if(principal.role()==RoleType.MEDECIN&&doctor!=principal.id())throw new IllegalArgumentException("Vous ne pouvez gérer que vos rendez-vous.");boolean allowed=switch(target){case "CONFIRME"->principal.role()==RoleType.SECRETAIRE&&current.equals("PLANIFIE");case "ANNULE"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"));case "ABSENT"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"));case "ARRIVE"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"));case "EN_COURS"->principal.role()==RoleType.MEDECIN&&current.equals("ARRIVE");case "TERMINE"->principal.role()==RoleType.MEDECIN&&current.equals("EN_COURS");default->false;};if(!allowed)throw new IllegalArgumentException("Transition de statut non autorisée : "+current+" → "+target+".");try(PreparedStatement ps=connection.prepareStatement(target.equals("ARRIVE")?"UPDATE rdv SET statut=?,arrivee_at=NOW() WHERE id_rdv=?":"UPDATE rdv SET statut=? WHERE id_rdv=?")){ps.setString(1,target);ps.setLong(2,id);ps.executeUpdate();}return null;});refreshAgenda();refreshQueue();}catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Changement de statut impossible":ex.getMessage());}
+        if(!canUseAgenda())return;
+        try{transactionManager.execute(()->{String current;long doctor;LocalDateTime endAt;try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT statut,id_medecin,fin FROM rdv WHERE id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next())throw new IllegalArgumentException("Rendez-vous introuvable.");current=rs.getString(1);doctor=rs.getLong(2);endAt=rs.getTimestamp(3).toLocalDateTime();}if(principal.role()==RoleType.MEDECIN&&doctor!=principal.id())throw new IllegalArgumentException("Vous ne pouvez gérer que vos rendez-vous.");boolean allowed=switch(target){case "CONFIRME"->principal.role()==RoleType.SECRETAIRE&&current.equals("PLANIFIE");case "ANNULE"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"));case "ABSENT"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"))&&!LocalDateTime.now().isBefore(endAt);case "ARRIVE"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"));case "EN_COURS"->principal.role()==RoleType.MEDECIN&&current.equals("ARRIVE");case "TERMINE"->principal.role()==RoleType.MEDECIN&&current.equals("EN_COURS");default->false;};if(!allowed)throw new IllegalArgumentException("Transition de statut non autorisée : "+current+" → "+target+".");try(PreparedStatement ps=connection.prepareStatement(target.equals("ARRIVE")?"UPDATE rdv SET statut=?,arrivee_at=NOW() WHERE id_rdv=? AND statut=?":"UPDATE rdv SET statut=? WHERE id_rdv=? AND statut=?")){ps.setString(1,target);ps.setLong(2,id);ps.setString(3,current);if(ps.executeUpdate()==0)throw new IllegalArgumentException("Le rendez-vous a changé entre-temps; actualisez puis réessayez.");}return null;});refreshAgenda();refreshQueue();}catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Changement de statut impossible":ex.getMessage());}
     }
 
     private void editAbsence(long id){
+        if(principal.role()!=RoleType.MEDECIN||!canUseAgenda())return;
         JTextField start=new JTextField(LocalDateTime.now().withSecond(0).withNano(0).toString());
         JTextField end=new JTextField(LocalDateTime.now().plusHours(1).withSecond(0).withNano(0).toString());
         JTextField reason=new JTextField();
@@ -270,13 +292,16 @@ public class MainWorkspaceFrame extends JFrame {
         try{
             LocalDateTime a=LocalDateTime.parse(start.getText().trim()),b=LocalDateTime.parse(end.getText().trim());
             if(!b.isAfter(a))throw new IllegalArgumentException("La fin doit être après le début.");
-            try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT COUNT(*) FROM rdv WHERE id_medecin=? AND statut NOT IN ('ANNULE','ABSENT') AND debut<? AND fin>?",false,principal.id(),b,a);ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Cette période chevauche un rendez-vous actif.");}
-            String exclusion=id==0?"":" AND id_indisponibilite<>?";
-            try(PreparedStatement ps=connection.prepareStatement("SELECT COUNT(*) FROM indisponibilites WHERE id_medecin=? AND actif=TRUE AND debut<? AND fin>?"+exclusion)){
-                ps.setLong(1,principal.id());ps.setObject(2,b);ps.setObject(3,a);if(id!=0)ps.setLong(4,id);
-                try(ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Cette période chevauche une autre indisponibilité.");}
-            }
             transactionManager.execute(()->{
+                validateDoctor(principal.id());
+                try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT COUNT(*) FROM rdv WHERE id_medecin=? AND statut IN ('PLANIFIE','CONFIRME','ARRIVE','EN_COURS') AND debut<? AND fin>?",false,principal.id(),b,a);ResultSet rs=ps.executeQuery()){
+                    rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Cette période chevauche un rendez-vous actif.");
+                }
+                String exclusion=id==0?"":" AND id_indisponibilite<>?";
+                try(PreparedStatement ps=connection.prepareStatement("SELECT COUNT(*) FROM indisponibilites WHERE id_medecin=? AND actif=TRUE AND debut<? AND fin>?"+exclusion)){
+                    ps.setLong(1,principal.id());ps.setObject(2,b);ps.setObject(3,a);if(id!=0)ps.setLong(4,id);
+                    try(ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Cette période chevauche une autre indisponibilité.");}
+                }
                 String sql=id==0?"INSERT INTO indisponibilites(id_medecin,debut,fin,motif,actif) VALUES(?,?,?,?,TRUE)":"UPDATE indisponibilites SET debut=?,fin=?,motif=? WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE";
                 try(PreparedStatement ps=connection.prepareStatement(sql)){
                     if(id==0){ps.setLong(1,principal.id());ps.setObject(2,a);ps.setObject(3,b);ps.setString(4,reason.getText().trim());}
@@ -290,10 +315,24 @@ public class MainWorkspaceFrame extends JFrame {
     }
 
     private void editSelectedAbsence(){int row=absenceTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez une indisponibilité.");return;}editAbsence(Long.parseLong(absenceModel.getValueAt(absenceTable.convertRowIndexToModel(row),0).toString()));}
-    private void deleteSelectedAbsence(){int row=absenceTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez une indisponibilité.");return;}long id=Long.parseLong(absenceModel.getValueAt(absenceTable.convertRowIndexToModel(row),0).toString());if(!Alert.confirm(this,"Supprimer cette indisponibilité ?"))return;try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"UPDATE indisponibilites SET actif=FALSE WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE",false,id,principal.id())){ps.executeUpdate();refreshAbsences();}catch(SQLException ex){showError("Suppression impossible",ex);}}
+    private void deleteSelectedAbsence(){
+        if(principal.role()!=RoleType.MEDECIN||!canUseAgenda())return;
+        int row=absenceTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez une indisponibilité.");return;}
+        long id=Long.parseLong(absenceModel.getValueAt(absenceTable.convertRowIndexToModel(row),0).toString());
+        if(!Alert.confirm(this,"Désactiver cette indisponibilité ?"))return;
+        try{
+            transactionManager.execute(()->{
+                try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"UPDATE indisponibilites SET actif=FALSE WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE",false,id,principal.id())){
+                    if(ps.executeUpdate()==0)throw new IllegalArgumentException("Indisponibilité introuvable ou déjà inactive.");
+                }
+                return null;
+            });
+            refreshAbsences();
+        }catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Désactivation impossible":ex.getMessage());}
+    }
 
     private String selectedId(JComboBox<String> combo){if(principal.role()==RoleType.MEDECIN)return null;String value=(String)combo.getSelectedItem();return value==null||value.startsWith("Tous")?null:value.substring(0,value.indexOf(' '));}
     private long parseComboId(JComboBox<String> combo){String value=(String)combo.getSelectedItem();if(value==null)throw new IllegalArgumentException("Une sélection est obligatoire.");return Long.parseLong(value.substring(0,value.indexOf(' ')));}
-    private void selectComboId(JComboBox<String> combo,long id){for(int i=0;i<combo.getItemCount();i++)if(combo.getItemAt(i).startsWith(id+" ")){combo.setSelectedIndex(i);return;}}
+    private boolean selectComboId(JComboBox<String> combo,long id){for(int i=0;i<combo.getItemCount();i++)if(combo.getItemAt(i).startsWith(id+" ")){combo.setSelectedIndex(i);return true;}return false;}
     private void showError(String message,Exception ex){Alert.error(this,message+": "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage()));}
 }
