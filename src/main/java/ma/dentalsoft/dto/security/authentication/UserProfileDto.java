@@ -20,6 +20,7 @@ public record UserProfileDto(
         LocalDate dateNaissance,
         String avatar,
         RoleType role,
+        List<RoleType> roles,
         LocalDateTime derniereConnexion,
         LocalDateTime debutSession,
         List<String> privileges,

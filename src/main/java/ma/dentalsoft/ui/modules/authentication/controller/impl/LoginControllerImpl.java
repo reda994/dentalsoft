@@ -3,6 +3,8 @@ package ma.dentalsoft.ui.modules.authentication.controller.impl;
 import ma.dentalsoft.dto.security.authentication.AuthRequest;
 import ma.dentalsoft.dto.security.authentication.AuthResult;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
+import ma.dentalsoft.config.ApplicationContext;
+import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
 import ma.dentalsoft.shared.consoleLog.ConsoleLogger;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
@@ -72,6 +74,7 @@ public class LoginControllerImpl implements LoginController {
     @Override
     public void onLoginSuccess(UserPrincipal principal) {
         ConsoleLogger.info("Connexion réussie : " + principal.getNomComplet());
-        new MainWorkspaceFrame(principal, service, this).setVisible(true);
+        PatientController patients = ApplicationContext.getInstance().getBean(PatientController.class);
+        new MainWorkspaceFrame(principal, service, this, patients).setVisible(true);
     }
 }

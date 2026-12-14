@@ -14,7 +14,8 @@ public record UserPrincipal(
         Sexe sexe,
         List<String> privileges,
         LocalDateTime previousLoginAt,
-        LocalDateTime sessionStartedAt
+        LocalDateTime sessionStartedAt,
+        List<RoleType> roles
 ) {
     public String getNomComplet() {
         return nom != null ? nom : login;

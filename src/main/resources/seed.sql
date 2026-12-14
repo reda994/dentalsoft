@@ -82,7 +82,15 @@ INSERT INTO utilisateur_roles (id_utilisateur, id_role) VALUES
 (2, 2),
 (3, 3);
 
--- 8. Catalogue d'actes initial (pour tester M4 & M6)
+-- 8. Catalogue clinique de base pour le dossier médical
+INSERT INTO antecedents (code, type, libelle, description, priorite, actif) VALUES
+('ALLERGIE_PENICILLINE', 'ALLERGIE', 'Allergie à la pénicilline', 'Réaction allergique connue à la pénicilline ou à ses dérivés.', 'ELEVEE', TRUE),
+('DIABETE', 'MALADIE_CHRONIQUE', 'Diabète', 'Diabète déclaré par le patient.', 'MOYENNE', TRUE),
+('ANTICOAGULANT', 'TRAITEMENT_EN_COURS', 'Traitement anticoagulant', 'Traitement anticoagulant actuellement suivi.', 'ELEVEE', TRUE),
+('ALLERGIE_LATEX', 'ALLERGIE', 'Allergie au latex', 'Réaction allergique connue au latex.', 'ELEVEE', TRUE)
+ON DUPLICATE KEY UPDATE libelle=VALUES(libelle), description=VALUES(description), priorite=VALUES(priorite);
+
+-- 9. Catalogue d'actes initial (pour tester M4 & M6)
 INSERT INTO actes (id_acte, libelle, categorie, prix_base, actif) VALUES
 (1, 'Consultation standard & Diagnostic', 'Consultation', 200.00, TRUE),
 (2, 'Détartrage et polissage', 'Prévention', 400.00, TRUE),

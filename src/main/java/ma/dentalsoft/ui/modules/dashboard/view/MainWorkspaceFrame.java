@@ -1,16 +1,20 @@
 package ma.dentalsoft.ui.modules.dashboard.view;
 
 import ma.dentalsoft.config.ApplicationContext;
+import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.domain.enums.RoleType;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.repository.jdbc.JdbcUtil;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
+import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
+import ma.dentalsoft.ui.modules.patient.view.PatientManagementPanel;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
 import ma.dentalsoft.ui.modules.authentication.view.UserProfileDialog;
 import ma.dentalsoft.ui.modules.clinical.ClinicalLauncher;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
+import ma.dentalsoft.ui.modules.administration.view.AdministrationDialogs;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -34,6 +38,8 @@ public class MainWorkspaceFrame extends JFrame {
     private final JdbcTransactionManager transactionManager;
     private UserPrincipal principal;
     private JButton userProfileBtn;
+    private final PatientController patientController;
+    private final Runnable logoutListener = this::onSessionInvalidated;
     private JTable agendaTable;
     private JTable queueTable;
     private JTable absenceTable;
@@ -44,10 +50,11 @@ public class MainWorkspaceFrame extends JFrame {
     private JComboBox<String> doctorFilter;
     private JComboBox<String> statusFilter;
 
-    public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController) {
+    public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController, PatientController patientController) {
         this.principal = principal;
         this.authService = authService;
         this.loginController = loginController;
+        this.patientController = patientController;
         this.connection = ApplicationContext.getInstance().getBean(Connection.class);
         this.transactionManager = ApplicationContext.getInstance().getBean(JdbcTransactionManager.class);
         setTitle("DentalSoft V1.0 — Espace de Travail Cabinet Dentaire");
@@ -55,6 +62,7 @@ public class MainWorkspaceFrame extends JFrame {
         setSize(1200, 750);
         setLocationRelativeTo(null);
         setContentPane(buildRoot());
+        SessionManager.addLogoutListener(logoutListener);
     }
 
     private JPanel buildRoot() {
@@ -69,11 +77,16 @@ public class MainWorkspaceFrame extends JFrame {
         header.add(brand, BorderLayout.WEST);
         JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         rightPanel.setOpaque(false);
-        userProfileBtn = Theme.secondaryButton("👤 " + principal.getNomComplet() + " (" + principal.role() + ")");
+        addActionIf("USER_MANAGE", "Comptes", () -> AdministrationDialogs.users(this), rightPanel);
+        addActionIf("CABINET_MANAGE", "Cabinet", () -> AdministrationDialogs.cabinet(this), rightPanel);
+        addActionIf("EXPENSE_MANAGE", "Charges", () -> AdministrationDialogs.charges(this), rightPanel);
+        addActionIf("BILLING_READ", "Finances", () -> AdministrationDialogs.report(this), rightPanel);
+
+        userProfileBtn = Theme.secondaryButton("👤 " + principal.getNomComplet() + " (" + roleNames() + ")");
         userProfileBtn.addActionListener(e -> {
-            UserProfileDialog dialog = new UserProfileDialog(this, authService, updated -> {
-                principal = updated;
-                userProfileBtn.setText("👤 " + principal.getNomComplet() + " (" + principal.role() + ")");
+            UserProfileDialog dialog = new UserProfileDialog(this, authService, updatedPrincipal -> {
+                principal = updatedPrincipal;
+                userProfileBtn.setText("👤 " + principal.getNomComplet() + " (" + roleNames() + ")");
             });
             dialog.setVisible(true);
         });
@@ -81,7 +94,7 @@ public class MainWorkspaceFrame extends JFrame {
         logoutBtn.setBackground(Theme.ERROR);
         logoutBtn.addActionListener(e -> {
             if (Alert.confirm(this, "Voulez-vous vraiment fermer votre session ?")) {
-                authService.logout(); dispose(); loginController.prepareForLogout(); loginController.showLoginView();
+                authService.logout();
             }
         });
         if (principal.role() == RoleType.MEDECIN && principal.privileges() != null
@@ -95,6 +108,9 @@ public class MainWorkspaceFrame extends JFrame {
         header.add(rightPanel, BorderLayout.EAST);
         root.add(header, BorderLayout.NORTH);
         if (canUseAgenda()) root.add(buildM3(), BorderLayout.CENTER);
+        else if (SessionManager.hasPrivilege("PATIENT_READ")) {
+            root.add(new PatientManagementPanel(patientController), BorderLayout.CENTER);
+        }
         else root.add(buildWelcome(), BorderLayout.CENTER);
         return root;
     }
@@ -126,6 +142,9 @@ public class MainWorkspaceFrame extends JFrame {
         tabs.addTab("Agenda", buildAgenda());
         tabs.addTab("File d'attente", buildQueue());
         if (principal.role() == RoleType.MEDECIN) tabs.addTab("Mes indisponibilités", buildAbsences());
+        if (SessionManager.hasPrivilege("PATIENT_READ")) {
+            tabs.addTab("Gestion des patients", new PatientManagementPanel(patientController));
+        }
         return tabs;
     }
 
@@ -335,4 +354,32 @@ public class MainWorkspaceFrame extends JFrame {
     private long parseComboId(JComboBox<String> combo){String value=(String)combo.getSelectedItem();if(value==null)throw new IllegalArgumentException("Une sélection est obligatoire.");return Long.parseLong(value.substring(0,value.indexOf(' ')));}
     private boolean selectComboId(JComboBox<String> combo,long id){for(int i=0;i<combo.getItemCount();i++)if(combo.getItemAt(i).startsWith(id+" ")){combo.setSelectedIndex(i);return true;}return false;}
     private void showError(String message,Exception ex){Alert.error(this,message+": "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage()));}
+    private void addActionIf(String privilege, String label, Runnable action, JPanel target) {
+        if (!SessionManager.hasPrivilege(privilege)) return;
+        JButton button = Theme.secondaryButton(label);
+        button.addActionListener(e -> action.run());
+        target.add(button);
+    }
+
+    private String roleNames() {
+        return principal.roles() == null || principal.roles().isEmpty()
+                ? String.valueOf(principal.role())
+                : String.join(", ", principal.roles().stream().map(Enum::name).toList());
+    }
+
+    @Override public void dispose() {
+        SessionManager.removeLogoutListener(logoutListener);
+        for (Window child : getOwnedWindows()) child.dispose();
+        super.dispose();
+    }
+
+    private void onSessionInvalidated() {
+        Runnable closeProtectedUi = () -> {
+            dispose();
+            loginController.prepareForLogout();
+            loginController.showLoginView();
+        };
+        if (SwingUtilities.isEventDispatchThread()) closeProtectedUi.run();
+        else SwingUtilities.invokeLater(closeProtectedUi);
+    }
 }
