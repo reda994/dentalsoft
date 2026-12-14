@@ -2,6 +2,21 @@ package ma.dentalsoft.config;
 
 import ma.dentalsoft.repository.api.security.RoleRepo;
 import ma.dentalsoft.repository.api.security.UserRepo;
+import ma.dentalsoft.repository.api.patient.PatientRepo;
+import ma.dentalsoft.repository.api.patient.DossierMedicalRepo;
+import ma.dentalsoft.repository.api.patient.AntecedentRepo;
+import ma.dentalsoft.repository.mySql.patient.PatientRepoImpl;
+import ma.dentalsoft.repository.mySql.patient.DossierMedicalRepoImpl;
+import ma.dentalsoft.repository.mySql.patient.AntecedentRepoImpl;
+import ma.dentalsoft.service.patient.api.PatientService;
+import ma.dentalsoft.service.patient.api.PatientRegistrationService;
+import ma.dentalsoft.service.patient.api.AntecedentService;
+import ma.dentalsoft.service.patient.api.DossierMedicalService;
+import ma.dentalsoft.service.patient.impl.PatientServiceImpl;
+import ma.dentalsoft.service.patient.impl.AntecedentServiceImpl;
+import ma.dentalsoft.service.patient.impl.DossierMedicalServiceImpl;
+import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
+import ma.dentalsoft.ui.modules.patient.controller.impl.PatientControllerImpl;
 import ma.dentalsoft.repository.api.cabinet.CabinetRepo;
 import ma.dentalsoft.repository.api.finance.ChargeRepo;
 import ma.dentalsoft.repository.api.finance.FinancialReportRepo;
@@ -53,6 +68,22 @@ public class ApplicationContext {
 
             var txManager = new JdbcTransactionManager(connection);
             beans.put(JdbcTransactionManager.class, txManager);
+
+            PatientRepo patientRepo = new PatientRepoImpl(connection);
+            DossierMedicalRepo dossierRepo = new DossierMedicalRepoImpl(connection);
+            AntecedentRepo antecedentRepo = new AntecedentRepoImpl(connection);
+            PatientServiceImpl patientService = new PatientServiceImpl(patientRepo, dossierRepo, txManager);
+            AntecedentService antecedentService = new AntecedentServiceImpl(antecedentRepo, dossierRepo, patientRepo, txManager);
+            DossierMedicalService dossierService = new DossierMedicalServiceImpl(dossierRepo, patientRepo);
+            PatientController patientController = new PatientControllerImpl(patientService, patientService, antecedentService, dossierService);
+            beans.put(PatientRepo.class, patientRepo);
+            beans.put(DossierMedicalRepo.class, dossierRepo);
+            beans.put(AntecedentRepo.class, antecedentRepo);
+            beans.put(PatientService.class, patientService);
+            beans.put(PatientRegistrationService.class, patientService);
+            beans.put(AntecedentService.class, antecedentService);
+            beans.put(DossierMedicalService.class, dossierService);
+            beans.put(PatientController.class, patientController);
 
             var userRepoClass = Class.forName(required(props, "dao.userDao"));
             var roleRepoClass = Class.forName(required(props, "dao.roleDao"));
@@ -107,7 +138,7 @@ public class ApplicationContext {
 
     public static ApplicationContext getInstance() { return INSTANCE; }
     public <T> T getBean(Class<T> clazz) { return clazz.cast(beans.get(clazz)); }
-    public boolean isReady() { return initializationError == null && connection != null && beans.containsKey(LoginController.class); }
+    public boolean isReady() { return initializationError == null && connection != null && beans.containsKey(LoginController.class) && beans.containsKey(PatientController.class); }
 
     public String getInitializationError() {
         if (initializationError != null && !initializationError.isBlank()) return initializationError;

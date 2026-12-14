@@ -1,13 +1,15 @@
 package ma.dentalsoft.ui.modules.dashboard.view;
 
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
+import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
+import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
+import ma.dentalsoft.ui.modules.patient.view.PatientManagementPanel;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
 import ma.dentalsoft.ui.modules.authentication.view.UserProfileDialog;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
 import ma.dentalsoft.ui.modules.administration.view.AdministrationDialogs;
-import ma.dentalsoft.config.SessionManager;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -18,12 +20,14 @@ public class MainWorkspaceFrame extends JFrame {
     private final LoginController loginController;
     private UserPrincipal principal;
     private JButton userProfileBtn;
+    private final PatientController patientController;
     private final Runnable logoutListener = this::onSessionInvalidated;
 
-    public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController) {
+    public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController, PatientController patientController) {
         this.principal = principal;
         this.authService = authService;
         this.loginController = loginController;
+        this.patientController = patientController;
 
         setTitle("DentalSoft V1.0 — Espace de Travail Cabinet Dentaire");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -77,6 +81,23 @@ public class MainWorkspaceFrame extends JFrame {
         header.add(rightPanel, BorderLayout.EAST);
         root.add(header, BorderLayout.NORTH);
 
+        CardLayout pageLayout = new CardLayout();
+        JPanel pages = new JPanel(pageLayout);
+        JButton patientsButton = Theme.secondaryButton("Gestion des patients");
+        patientsButton.setVisible(SessionManager.hasPrivilege("PATIENT_READ"));
+        patientsButton.addActionListener(e -> {
+            if (patientsButton.getText().equals("Gestion des patients")) {
+                pages.add(new PatientManagementPanel(patientController), "patients");
+                pageLayout.show(pages, "patients");
+                patientsButton.setText("Accueil");
+            } else {
+                pageLayout.show(pages, "home");
+                pages.remove(1);
+                patientsButton.setText("Gestion des patients");
+            }
+        });
+        header.add(patientsButton, BorderLayout.CENTER);
+
         // Body
         JPanel body = new JPanel(new GridBagLayout());
         body.setOpaque(false);
@@ -101,7 +122,8 @@ public class MainWorkspaceFrame extends JFrame {
         welcomeCard.add(wSub);
 
         body.add(welcomeCard);
-        root.add(body, BorderLayout.CENTER);
+        pages.add(body, "home");
+        root.add(pages, BorderLayout.CENTER);
 
         return root;
     }
