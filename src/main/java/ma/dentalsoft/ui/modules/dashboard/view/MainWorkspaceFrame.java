@@ -1,5 +1,9 @@
 package ma.dentalsoft.ui.modules.dashboard.view;
 
+import ma.dentalsoft.config.ApplicationContext;
+import ma.dentalsoft.domain.enums.RoleType;
+import ma.dentalsoft.service.billing.api.GestionFacturation;
+import ma.dentalsoft.ui.modules.billing.view.FacturationDialog;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
@@ -66,6 +70,14 @@ public class MainWorkspaceFrame extends JFrame {
             }
         });
 
+        if (principal.role() != RoleType.ADMIN && principal.privileges() != null && principal.privileges().contains("BILLING_READ")) {
+            JButton facturation = Theme.secondaryButton("Facturation");
+            facturation.addActionListener(e -> {
+                var service = ApplicationContext.getInstance().getBean(GestionFacturation.class);
+                new FacturationDialog(this, service, principal.privileges().contains("BILLING_WRITE")).setVisible(true);
+            });
+            rightPanel.add(facturation);
+        }
         rightPanel.add(userProfileBtn);
         rightPanel.add(logoutBtn);
         header.add(rightPanel, BorderLayout.EAST);
