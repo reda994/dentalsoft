@@ -26,10 +26,8 @@ public class UserRepoImpl implements UserRepo {
             m.specialite, m.numero_ordre, m.grade AS grade_medecin,
             sec.poste AS poste_secretaire, sec.niveau_etude, sec.langues,
             a.niveau_acces, a.perimetre_administration, a.date_nomination,
-            CASE WHEN a.id_utilisateur IS NOT NULL THEN 'ADMIN'
-                 WHEN m.id_utilisateur IS NOT NULL THEN 'MEDECIN'
-                 WHEN sec.id_utilisateur IS NOT NULL THEN 'SECRETAIRE'
-                 ELSE 'UTILISATEUR' END AS user_kind
+            COALESCE((SELECT r.type FROM utilisateur_roles ur JOIN roles r ON r.id_role=ur.id_role
+                      WHERE ur.id_utilisateur=u.id_utilisateur ORDER BY r.id_role LIMIT 1), 'UTILISATEUR') AS user_kind
             """;
 
     private static final String USER_FROM = """
@@ -79,6 +77,24 @@ public class UserRepoImpl implements UserRepo {
                 SELECT %s %s
                 WHERE u.login = ? AND u.mot_de_passe_hash = ?
                 """.formatted(SELECT_COLUMNS, USER_FROM), login.trim(), encodedPassword);
+    }
+
+    @Override public int countActiveAdministratorsForUpdate() {
+        var sql = "SELECT u.id_utilisateur FROM utilisateurs u JOIN utilisateur_roles ur ON ur.id_utilisateur=u.id_utilisateur JOIN roles r ON r.id_role=ur.id_role WHERE u.actif=TRUE AND r.type='ADMIN' ORDER BY u.id_utilisateur FOR UPDATE";
+        try (var statement = connection.prepareStatement(sql); var rows = statement.executeQuery()) {
+            int count=0; while(rows.next()) count++; return count;
+        } catch (SQLException e) { throw JdbcUtil.dataAccessException("Verrouillage des comptes administrateurs impossible",e); }
+    }
+
+    @Override public void synchronizeProfessionalProfile(Utilisateur utilisateur) {
+        if (utilisateur == null || utilisateur.getId() == null) throw new IllegalArgumentException("Compte enregistré obligatoire");
+        syncSpecialization(utilisateur);
+    }
+
+    @Override public java.util.Map<String,String> findProfessionalFields(Long userId) {
+        var sql="SELECT s.fonction,s.matricule,m.specialite,m.numero_ordre,m.grade AS grade_medecin,sec.poste AS poste_secretaire,sec.niveau_etude,sec.langues,a.niveau_acces,a.perimetre_administration FROM utilisateurs u LEFT JOIN staff s ON s.id_utilisateur=u.id_utilisateur LEFT JOIN medecins m ON m.id_utilisateur=u.id_utilisateur LEFT JOIN secretaires sec ON sec.id_utilisateur=u.id_utilisateur LEFT JOIN administrateurs a ON a.id_utilisateur=u.id_utilisateur WHERE u.id_utilisateur=?";
+        try(var statement=connection.prepareStatement(sql)){statement.setLong(1,userId);try(var rows=statement.executeQuery()){if(!rows.next())return java.util.Map.of();var fields=new java.util.LinkedHashMap<String,String>();for(String column:List.of("fonction","matricule","specialite","numero_ordre","grade_medecin","poste_secretaire","niveau_etude","langues","niveau_acces","perimetre_administration")){String value=rows.getString(column);if(value!=null)fields.put(column,value);}return java.util.Map.copyOf(fields);}}
+        catch(SQLException e){throw JdbcUtil.dataAccessException("Lecture du profil professionnel impossible",e);}
     }
 
     @Override
@@ -138,10 +154,6 @@ public class UserRepoImpl implements UserRepo {
                     connection, sql, false, parameters.toArray());
             var affectedRows = statement.executeUpdate();
             JdbcUtil.logAffectedRows("Modification de l'utilisateur", affectedRows);
-            if (affectedRows > 0 && utilisateur.getRole() != null
-                    && utilisateur.getRole().getId() != null) {
-                replaceUserRole(utilisateur.getId(), utilisateur.getRole().getId());
-            }
             if (affectedRows > 0) syncSpecialization(utilisateur);
             return affectedRows > 0;
         } catch (SQLException e) {
@@ -192,14 +204,14 @@ public class UserRepoImpl implements UserRepo {
         }
         for (var utilisateur : utilisateurs) {
             var roles = roleRepo.findRolesByUtilisateurId(utilisateur.getId());
-            utilisateur.setRole(roles.isEmpty() ? null : roles.getFirst());
+            utilisateur.setRole(roles.isEmpty() ? null : roles.get(0));
         }
         return utilisateurs;
     }
 
     private Utilisateur findFirstUser(String sql, Object... parameters) {
         var utilisateurs = findUsers(sql, parameters);
-        return utilisateurs.isEmpty() ? null : utilisateurs.getFirst();
+        return utilisateurs.isEmpty() ? null : utilisateurs.get(0);
     }
 
     private Object[] userParameters(Utilisateur utilisateur) {
@@ -216,7 +228,7 @@ public class UserRepoImpl implements UserRepo {
                 utilisateur.getLastLoginDate(),
                 utilisateur.getDateNaissance(),
                 utilisateur.getAvatar(),
-                true // actif
+                utilisateur.getActif() == null || utilisateur.getActif()
         };
     }
 
@@ -271,9 +283,4 @@ public class UserRepoImpl implements UserRepo {
         }
     }
 
-    private void replaceUserRole(Long utilisateurId, Long roleId) {
-        var roles = roleRepo.findRolesByUtilisateurId(utilisateurId);
-        roles.forEach(role -> roleRepo.removeRoleFromUser(utilisateurId, role.getId()));
-        roleRepo.assignRoleToUser(utilisateurId, roleId);
-    }
 }

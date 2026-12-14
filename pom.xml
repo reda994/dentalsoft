@@ -14,7 +14,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <java.version>25</java.version>
+        <java.version>27</java.version>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <maven.compiler.release>${java.version}</maven.compiler.release>
@@ -141,15 +141,15 @@
                 <version>${maven.enforcer.plugin.version}</version>
                 <executions>
                     <execution>
-                        <id>verifier-jdk-25</id>
+                        <id>verifier-jdk-27</id>
                         <goals>
                             <goal>enforce</goal>
                         </goals>
                         <configuration>
                             <rules>
                                 <requireJavaVersion>
-                                    <version>[25,26)</version>
-                                    <message>DentalSoft exige strictement le JDK 25.</message>
+                                    <version>[27,28)</version>
+                                    <message>DentalSoft doit être construit avec le JDK 27.</message>
                                 </requireJavaVersion>
                             </rules>
                         </configuration>

@@ -9,6 +9,7 @@ import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
 import ma.dentalsoft.ui.modules.authentication.view.UserProfileDialog;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
+import ma.dentalsoft.ui.modules.administration.view.AdministrationDialogs;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -20,6 +21,7 @@ public class MainWorkspaceFrame extends JFrame {
     private UserPrincipal principal;
     private JButton userProfileBtn;
     private final PatientController patientController;
+    private final Runnable logoutListener = this::onSessionInvalidated;
 
     public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController, PatientController patientController) {
         this.principal = principal;
@@ -32,6 +34,7 @@ public class MainWorkspaceFrame extends JFrame {
         setSize(1200, 750);
         setLocationRelativeTo(null);
         setContentPane(buildRoot());
+        SessionManager.addLogoutListener(logoutListener);
     }
 
     private JPanel buildRoot() {
@@ -51,11 +54,16 @@ public class MainWorkspaceFrame extends JFrame {
         JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         rightPanel.setOpaque(false);
 
-        userProfileBtn = Theme.secondaryButton("👤 " + principal.getNomComplet() + " (" + principal.role() + ")");
+        addActionIf("USER_MANAGE", "Comptes", () -> AdministrationDialogs.users(this), rightPanel);
+        addActionIf("CABINET_MANAGE", "Cabinet", () -> AdministrationDialogs.cabinet(this), rightPanel);
+        addActionIf("EXPENSE_MANAGE", "Charges", () -> AdministrationDialogs.charges(this), rightPanel);
+        addActionIf("BILLING_READ", "Finances", () -> AdministrationDialogs.report(this), rightPanel);
+
+        userProfileBtn = Theme.secondaryButton("👤 " + principal.getNomComplet() + " (" + roleNames() + ")");
         userProfileBtn.addActionListener(e -> {
             UserProfileDialog dialog = new UserProfileDialog(this, authService, updatedPrincipal -> {
                 this.principal = updatedPrincipal;
-                userProfileBtn.setText("👤 " + principal.getNomComplet() + " (" + principal.role() + ")");
+                userProfileBtn.setText("👤 " + principal.getNomComplet() + " (" + roleNames() + ")");
             });
             dialog.setVisible(true);
         });
@@ -65,9 +73,6 @@ public class MainWorkspaceFrame extends JFrame {
         logoutBtn.addActionListener(e -> {
             if (Alert.confirm(this, "Voulez-vous vraiment fermer votre session ?")) {
                 authService.logout();
-                dispose();
-                loginController.prepareForLogout();
-                loginController.showLoginView();
             }
         });
 
@@ -121,5 +126,34 @@ public class MainWorkspaceFrame extends JFrame {
         root.add(pages, BorderLayout.CENTER);
 
         return root;
+    }
+
+    private void addActionIf(String privilege, String label, Runnable action, JPanel target) {
+        if (!SessionManager.hasPrivilege(privilege)) return;
+        JButton button = Theme.secondaryButton(label);
+        button.addActionListener(e -> action.run());
+        target.add(button);
+    }
+
+    private String roleNames() {
+        return principal.roles() == null || principal.roles().isEmpty()
+                ? String.valueOf(principal.role())
+                : String.join(", ", principal.roles().stream().map(Enum::name).toList());
+    }
+
+    @Override public void dispose() {
+        SessionManager.removeLogoutListener(logoutListener);
+        for (Window child : getOwnedWindows()) child.dispose();
+        super.dispose();
+    }
+
+    private void onSessionInvalidated() {
+        Runnable closeProtectedUi = () -> {
+            dispose();
+            loginController.prepareForLogout();
+            loginController.showLoginView();
+        };
+        if (SwingUtilities.isEventDispatchThread()) closeProtectedUi.run();
+        else SwingUtilities.invokeLater(closeProtectedUi);
     }
 }

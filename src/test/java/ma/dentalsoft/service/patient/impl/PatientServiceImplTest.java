@@ -129,7 +129,8 @@ class PatientServiceImplTest {
 
     private static UserPrincipal principal(String... privileges) {
         return new UserPrincipal(41L, "Nora Martin", "nora@example.test", "nora",
-                RoleType.SECRETAIRE, Sexe.Femme, List.of(privileges), null, LocalDateTime.now());
+                RoleType.SECRETAIRE, Sexe.Femme, List.of(privileges), null, LocalDateTime.now(),
+                List.of(RoleType.SECRETAIRE));
     }
 
     private static Patient patient(long id, LocalDate birthDate) {

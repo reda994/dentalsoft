@@ -1,22 +1,28 @@
-# DentalSoft V1.0 - Cabinet Dentaire YOU SMILE
+# DentalSoft
 
-Application de bureau Java pour la gestion intégrale d'un cabinet dentaire.
-Développée dans le cadre du module Java Avancée (EMSI Rabat).
+Application de bureau Java Swing de gestion d'un cabinet dentaire. La persistance utilise JDBC et MySQL 8+.
 
-## Stack Technique
-- **Langage :** Java 27
-- **IHM :** Java Swing
-- **Persistance :** JDBC natif (MySQL 8+)
-- **Build :** Maven
-- **Sécurité :** jBCrypt (coût >= 10)
-- **Modélisation :** Lombok, Records Java 27
+## Prérequis
 
-## Comptes de Démonstration (seed.sql)
-- **Administrateur :** `admin.omar` / `Admin@2025`
-- **Médecin :** `dr.amine` / `Medecin@2025`
-- **Secrétaire :** `amina.secretariat` / `Secretariat@2025`
+- JDK 27
+- Maven
+- MySQL 8+
 
-## Démarrage rapide
-1. Exécuter `src/main/resources/schema.sql` puis `src/main/resources/seed.sql` dans MySQL.
-2. Vérifier les identifiants MySQL dans `src/main/resources/application.properties`.
-3. Lancer la classe principale `ma.dentalsoft.DentalSoftApplication`.
+## Configuration locale
+
+Copiez `src/main/resources/application.properties` vers `application.properties` à la racine du dépôt et renseignez les paramètres JDBC de votre poste. Le fichier racine est ignoré par Git. Ne committez jamais un mot de passe ou un autre secret réel.
+
+La configuration du dépôt contient uniquement des valeurs d'exemple. La configuration externe est copiée à côté du JAR lors de `mvn package`.
+
+## Base de données
+
+Exécutez `src/main/resources/schema.sql`, puis `src/main/resources/seed.sql` dans MySQL. Le seed crée les rôles, privilèges et comptes de démonstration.
+
+## Construire et lancer
+
+```shell
+mvn clean package
+java -jar target/DentalSoft-1.0-SNAPSHOT.jar
+```
+
+La classe principale est `ma.dentalsoft.App`. Les identifiants de démonstration figurent en commentaires dans `seed.sql`; changez-les avant tout déploiement réel.
