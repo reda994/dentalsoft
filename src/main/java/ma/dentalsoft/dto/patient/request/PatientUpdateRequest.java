@@ -1,4 +1,4 @@
 package ma.dentalsoft.dto.patient.request;
 import ma.dentalsoft.domain.enums.Sexe;
 import java.time.LocalDate;
-public record PatientUpdateRequest(String nom, String prenom, LocalDate dateNaissance, Sexe sexe, String cin, String passeport, String telephone, String email, String adresse, String profession, String groupeSanguin, String mutuelle, String numeroAssurance, String contactUrgenceNom, String contactUrgenceTelephone) {}
+public record PatientUpdateRequest(String nom, String prenom, LocalDate dateNaissance, Sexe sexe, String cin, String passeport, String telephone, String email, String adresse, String profession, String mutuelle, String numeroAssurance, String contactUrgenceNom, String contactUrgenceTelephone) {}

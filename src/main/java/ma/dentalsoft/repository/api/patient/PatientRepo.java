@@ -9,5 +9,6 @@ public interface PatientRepo {
     long count(String query, boolean includeArchived);
     Patient insert(Patient patient);
     boolean update(Patient patient);
+    boolean updateBloodGroup(long patientId, String bloodGroup);
     boolean setArchived(long id, boolean archived);
 }

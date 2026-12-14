@@ -15,6 +15,15 @@ public final class AntecedentRepoImpl implements AntecedentRepo {
         try(PreparedStatement ps=connection.prepareStatement(sql);ResultSet rs=ps.executeQuery()){List<Antecedent> out=new ArrayList<>();while(rs.next())out.add(new Antecedent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getBoolean(7)));return out;}
         catch(SQLException e){throw JdbcUtil.dataAccessException("Erreur de lecture des antécédents",e);}
     }
+    @Override public List<Antecedent> findCatalogIncludingInactive(){
+        String sql="SELECT id_antecedent,code,type,libelle,description,priorite,actif FROM antecedents ORDER BY type,libelle";
+        try(PreparedStatement ps=connection.prepareStatement(sql);ResultSet rs=ps.executeQuery()){List<Antecedent> out=new ArrayList<>();while(rs.next())out.add(new Antecedent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getBoolean(7)));return out;}
+        catch(SQLException e){throw JdbcUtil.dataAccessException("Erreur de lecture du référentiel des antécédents",e);}
+    }
+    @Override public boolean isActiveCatalogItem(long antecedentId){
+        try(PreparedStatement ps=connection.prepareStatement("SELECT 1 FROM antecedents WHERE id_antecedent=? AND actif=TRUE FOR UPDATE")){ps.setLong(1,antecedentId);try(ResultSet rs=ps.executeQuery()){return rs.next();}}
+        catch(SQLException e){throw JdbcUtil.dataAccessException("Erreur de vérification de l'antécédent",e);}
+    }
     @Override public List<DossierAntecedent> findForDossier(long dossierId,boolean includeInactive){
         String sql="SELECT id_dossier,id_antecedent,niveau_risque,commentaire,actif,date_association FROM dossier_antecedents WHERE id_dossier=? AND (?=TRUE OR actif=TRUE) ORDER BY date_association DESC";
         try(PreparedStatement ps=connection.prepareStatement(sql)){ps.setLong(1,dossierId);ps.setBoolean(2,includeInactive);try(ResultSet rs=ps.executeQuery()){List<DossierAntecedent> out=new ArrayList<>();while(rs.next())out.add(new DossierAntecedent(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),rs.getBoolean(5),rs.getTimestamp(6).toLocalDateTime()));return out;}}

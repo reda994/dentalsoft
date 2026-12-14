@@ -21,19 +21,19 @@ public final class PatientRepoImpl implements PatientRepo {
     @Override public Patient findByIdAndNotArchived(long id) { return one("SELECT " + COLUMNS + " FROM patients WHERE id_patient = ? AND archive = FALSE", id); }
 
     @Override public List<Patient> search(String query, boolean includeArchived, PatientSortField sort, SortDirection direction, int offset, int limit) {
-        String sql = "SELECT " + COLUMNS + " FROM patients WHERE (? = TRUE OR archive = FALSE) AND (? = '' OR LOWER(CONCAT_WS(' ', nom, prenom, telephone, cin, passeport)) LIKE ? OR CAST(id_patient AS CHAR) LIKE ?) ORDER BY " + sortColumn(sort) + " " + (direction == SortDirection.DESC ? "DESC" : "ASC") + ", id_patient ASC LIMIT ? OFFSET ?";
+        String sql = "SELECT " + COLUMNS + " FROM patients WHERE (? = TRUE OR archive = FALSE) AND (? = '' OR LOWER(CONCAT_WS(' ', nom, prenom, telephone, cin, passeport, email)) LIKE ? OR LOWER(CONCAT_WS(' ', prenom, nom)) LIKE ? OR CAST(id_patient AS CHAR) LIKE ?) ORDER BY " + sortColumn(sort) + " " + (direction == SortDirection.DESC ? "DESC" : "ASC") + ", id_patient ASC LIMIT ? OFFSET ?";
         String normalized = query == null ? "" : query.trim().toLowerCase();
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setBoolean(1, includeArchived); ps.setString(2, normalized); ps.setString(3, "%" + normalized + "%"); ps.setString(4, "%" + normalized + "%"); ps.setInt(5, limit); ps.setInt(6, offset);
+            ps.setBoolean(1, includeArchived); ps.setString(2, normalized); ps.setString(3, "%" + normalized + "%"); ps.setString(4, "%" + normalized + "%"); ps.setString(5, "%" + normalized + "%"); ps.setInt(6, limit); ps.setInt(7, offset);
             try (ResultSet rs = ps.executeQuery()) { List<Patient> rows = new ArrayList<>(); while (rs.next()) rows.add(map(rs)); return rows; }
         } catch (SQLException e) { throw JdbcUtil.dataAccessException("Erreur de recherche des patients", e); }
     }
 
     @Override public long count(String query, boolean includeArchived) {
-        String sql = "SELECT COUNT(*) FROM patients WHERE (? = TRUE OR archive = FALSE) AND (? = '' OR LOWER(CONCAT_WS(' ', nom, prenom, telephone, cin, passeport)) LIKE ? OR CAST(id_patient AS CHAR) LIKE ?)";
+        String sql = "SELECT COUNT(*) FROM patients WHERE (? = TRUE OR archive = FALSE) AND (? = '' OR LOWER(CONCAT_WS(' ', nom, prenom, telephone, cin, passeport, email)) LIKE ? OR LOWER(CONCAT_WS(' ', prenom, nom)) LIKE ? OR CAST(id_patient AS CHAR) LIKE ?)";
         String normalized = query == null ? "" : query.trim().toLowerCase();
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            ps.setBoolean(1, includeArchived); ps.setString(2, normalized); ps.setString(3, "%" + normalized + "%"); ps.setString(4, "%" + normalized + "%");
+            ps.setBoolean(1, includeArchived); ps.setString(2, normalized); ps.setString(3, "%" + normalized + "%"); ps.setString(4, "%" + normalized + "%"); ps.setString(5, "%" + normalized + "%");
             try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getLong(1); }
         } catch (SQLException e) { throw JdbcUtil.dataAccessException("Erreur de comptage des patients", e); }
     }
@@ -43,13 +43,19 @@ public final class PatientRepoImpl implements PatientRepo {
         try (PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             bind(ps, p); if (ps.executeUpdate() != 1) throw new RepositoryException("Le patient n'a pas été créé");
             try (ResultSet keys = ps.getGeneratedKeys()) { if (!keys.next()) throw new RepositoryException("Identifiant patient non retourné"); return findById(keys.getLong(1)); }
-        } catch (SQLException e) { throw JdbcUtil.dataAccessException("Erreur pendant la création du patient", e); }
+        } catch (SQLException e) { throw patientWriteException("Erreur pendant la création du patient", e); }
     }
 
     @Override public boolean update(Patient p) {
-        String sql = "UPDATE patients SET nom=?, prenom=?, date_naissance=?, sexe=?, cin=?, passeport=?, telephone=?, email=?, adresse=?, profession=?, groupe_sanguin=?, mutuelle=?, numero_assurance=?, contact_urgence_nom=?, contact_urgence_telephone=? WHERE id_patient=? AND archive=FALSE";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) { bind(ps, p); ps.setLong(16, p.id()); return ps.executeUpdate() == 1; }
-        catch (SQLException e) { throw JdbcUtil.dataAccessException("Erreur pendant la modification du patient " + p.id(), e); }
+        String sql = "UPDATE patients SET nom=?, prenom=?, date_naissance=?, sexe=?, cin=?, passeport=?, telephone=?, email=?, adresse=?, profession=?, mutuelle=?, numero_assurance=?, contact_urgence_nom=?, contact_urgence_telephone=? WHERE id_patient=? AND archive=FALSE";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) { bindAdministrativeUpdate(ps, p); ps.setLong(15, p.id()); return ps.executeUpdate() == 1; }
+        catch (SQLException e) { throw patientWriteException("Erreur pendant la modification du patient " + p.id(), e); }
+    }
+
+    @Override public boolean updateBloodGroup(long patientId, String bloodGroup) {
+        try (PreparedStatement ps = connection.prepareStatement("UPDATE patients SET groupe_sanguin=? WHERE id_patient=? AND archive=FALSE")) {
+            ps.setString(1, bloodGroup); ps.setLong(2, patientId); return ps.executeUpdate() == 1;
+        } catch (SQLException e) { throw JdbcUtil.dataAccessException("Erreur de modification des données cliniques du patient " + patientId, e); }
     }
 
     @Override public boolean setArchived(long id, boolean archived) {
@@ -62,9 +68,17 @@ public final class PatientRepoImpl implements PatientRepo {
         catch (SQLException e) { throw JdbcUtil.dataAccessException("Erreur de lecture du patient " + id, e); }
     }
     private static String sortColumn(PatientSortField f) { return switch (f == null ? PatientSortField.NOM : f) { case NOM -> "nom"; case PRENOM -> "prenom"; case DATE_NAISSANCE -> "date_naissance"; case TELEPHONE -> "telephone"; case CREATED_AT -> "created_at"; case ID -> "id_patient"; }; }
+    private static RuntimeException patientWriteException(String message, SQLException e) {
+        if (e.getErrorCode() == 1062) return new RepositoryException("Le CIN ou le passeport est déjà associé à un autre patient", e);
+        return JdbcUtil.dataAccessException(message, e);
+    }
     private static void bind(PreparedStatement ps, Patient p) throws SQLException {
         ps.setString(1,p.nom()); ps.setString(2,p.prenom()); ps.setDate(3,Date.valueOf(p.dateNaissance())); ps.setString(4,p.sexe()==null?null:p.sexe().name().toUpperCase());
         ps.setString(5,p.cin()); ps.setString(6,p.passeport()); ps.setString(7,p.telephone()); ps.setString(8,p.email()); ps.setString(9,p.adresse()); ps.setString(10,p.profession()); ps.setString(11,p.groupeSanguin()); ps.setString(12,p.mutuelle()); ps.setString(13,p.numeroAssurance()); ps.setString(14,p.contactUrgenceNom()); ps.setString(15,p.contactUrgenceTelephone());
+    }
+    private static void bindAdministrativeUpdate(PreparedStatement ps, Patient p) throws SQLException {
+        ps.setString(1,p.nom()); ps.setString(2,p.prenom()); ps.setDate(3,Date.valueOf(p.dateNaissance())); ps.setString(4,p.sexe()==null?null:p.sexe().name().toUpperCase());
+        ps.setString(5,p.cin()); ps.setString(6,p.passeport()); ps.setString(7,p.telephone()); ps.setString(8,p.email()); ps.setString(9,p.adresse()); ps.setString(10,p.profession()); ps.setString(11,p.mutuelle()); ps.setString(12,p.numeroAssurance()); ps.setString(13,p.contactUrgenceNom()); ps.setString(14,p.contactUrgenceTelephone());
     }
     private static Patient map(ResultSet rs) throws SQLException {
         String sexe = rs.getString("sexe"); Timestamp created = rs.getTimestamp("created_at");

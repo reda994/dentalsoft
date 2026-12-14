@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.domain.users.*;
 import ma.dentalsoft.dto.security.authentication.*;
 import ma.dentalsoft.repository.api.security.RoleRepo;
@@ -105,11 +106,13 @@ public class AuthServiceImpl implements AuthService {
         // Étape 8 : retourner le résultat d'authentification au contrôleur.
         ConsoleLogger.info("Authentification réussie ^_^");
         currentPrincipal = principal;
+        SessionManager.setSession(principal);
         return AuthResult.success(principal);
     }
 
     @Override public void logout() {
         currentPrincipal = null;
+        SessionManager.clear();
         ConsoleLogger.info("Session utilisateur terminée");
     }
 
@@ -137,6 +140,7 @@ public class AuthServiceImpl implements AuthService {
         currentPrincipal = new UserPrincipal(user.getId(), user.getNom(), user.getEmail(),
                 user.getLogin(), currentPrincipal.role(), user.getSexe(), currentPrincipal.privileges(),
                 currentPrincipal.previousLoginAt(), currentPrincipal.sessionStartedAt());
+        SessionManager.setSession(currentPrincipal);
         return toProfile(user);
     }
 

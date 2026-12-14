@@ -20,9 +20,12 @@ public final class PatientServiceImpl implements PatientService, PatientRegistra
     public PatientServiceImpl(PatientRepo patients, DossierMedicalRepo dossiers, ma.dentalsoft.service.shared.transaction.JdbcTransactionManager transactions) { this.patients=patients; this.dossiers=dossiers; this.transactions=transactions; }
 
     @Override public PatientDetailsDto register(PatientCreateRequest r) {
-        require("PATIENT_CREATE"); validate(r.nom(),r.prenom(),r.dateNaissance());
+        require("PATIENT_CREATE");
+        if(r==null)throw new ServiceException("Les informations du patient sont obligatoires");
+        validate(r.nom(),r.prenom(),r.dateNaissance());
+        validateOptional(r.cin(),30,"CIN");validateOptional(r.passeport(),50,"Passeport");validateOptional(r.telephone(),30,"Téléphone");validateEmail(r.email());validateOptional(r.adresse(),255,"Adresse");validateOptional(r.profession(),120,"Profession");validateOptional(r.mutuelle(),150,"Mutuelle");validateOptional(r.numeroAssurance(),100,"Numéro d'assurance");validateOptional(r.contactUrgenceNom(),200,"Nom du contact d'urgence");validateOptional(r.contactUrgenceTelephone(),30,"Téléphone du contact d'urgence");
         return transactions.execute(() -> {
-            Patient created=patients.insert(new Patient(null,clean(r.nom()),clean(r.prenom()),r.dateNaissance(),r.sexe(),clean(r.cin()),clean(r.passeport()),clean(r.telephone()),clean(r.email()),clean(r.adresse()),clean(r.profession()),normalizeBlood(r.groupeSanguin()),clean(r.mutuelle()),clean(r.numeroAssurance()),clean(r.contactUrgenceNom()),clean(r.contactUrgenceTelephone()),false,null));
+            Patient created=patients.insert(new Patient(null,clean(r.nom()),clean(r.prenom()),r.dateNaissance(),r.sexe(),clean(r.cin()),clean(r.passeport()),clean(r.telephone()),clean(r.email()),clean(r.adresse()),clean(r.profession()),"INCONNU",clean(r.mutuelle()),clean(r.numeroAssurance()),clean(r.contactUrgenceNom()),clean(r.contactUrgenceTelephone()),false,null));
             var principal=SessionManager.getSession();
             Long doctorId=principal!=null && principal.role()==RoleType.MEDECIN ? principal.id() : null;
             dossiers.insert(created.id(),doctorId);
@@ -38,18 +41,23 @@ public final class PatientServiceImpl implements PatientService, PatientRegistra
         return new PatientPageDto(items,page,pageSize,total,(total+pageSize-1)/pageSize);
     }
     @Override public PatientDetailsDto update(long id,PatientUpdateRequest r) {
-        require("PATIENT_UPDATE"); validate(r.nom(),r.prenom(),r.dateNaissance()); Patient old=findUnarchived(id);
-        Patient updated=new Patient(id,clean(r.nom()),clean(r.prenom()),r.dateNaissance(),r.sexe(),clean(r.cin()),clean(r.passeport()),clean(r.telephone()),clean(r.email()),clean(r.adresse()),clean(r.profession()),normalizeBlood(r.groupeSanguin()),clean(r.mutuelle()),clean(r.numeroAssurance()),clean(r.contactUrgenceNom()),clean(r.contactUrgenceTelephone()),old.archive(),old.createdAt());
+        require("PATIENT_UPDATE");
+        if(r==null)throw new ServiceException("Les informations du patient sont obligatoires");
+        validate(r.nom(),r.prenom(),r.dateNaissance());
+        validateOptional(r.cin(),30,"CIN");validateOptional(r.passeport(),50,"Passeport");validateOptional(r.telephone(),30,"Téléphone");validateEmail(r.email());validateOptional(r.adresse(),255,"Adresse");validateOptional(r.profession(),120,"Profession");validateOptional(r.mutuelle(),150,"Mutuelle");validateOptional(r.numeroAssurance(),100,"Numéro d'assurance");validateOptional(r.contactUrgenceNom(),200,"Nom du contact d'urgence");validateOptional(r.contactUrgenceTelephone(),30,"Téléphone du contact d'urgence");
+        Patient old=findUnarchived(id);
+        Patient updated=new Patient(id,clean(r.nom()),clean(r.prenom()),r.dateNaissance(),r.sexe(),clean(r.cin()),clean(r.passeport()),clean(r.telephone()),clean(r.email()),clean(r.adresse()),clean(r.profession()),old.groupeSanguin(),clean(r.mutuelle()),clean(r.numeroAssurance()),clean(r.contactUrgenceNom()),clean(r.contactUrgenceTelephone()),old.archive(),old.createdAt());
         if(!patients.update(updated)) throw new ServiceException("Patient introuvable ou archivé"); return details(updated);
     }
     @Override public void archive(long id) { require("PATIENT_ARCHIVE"); if(patients.findById(id)==null) throw new ServiceException("Patient introuvable"); if(!patients.setArchived(id,true)) throw new ServiceException("Le patient est déjà archivé"); }
     @Override public void unarchive(long id) { require("PATIENT_ARCHIVE"); if(patients.findById(id)==null) throw new ServiceException("Patient introuvable"); if(!patients.setArchived(id,false)) throw new ServiceException("Le patient n'est pas archivé"); }
-    @Override public DossierMedicalDto getDossier(long patientId) { require("PATIENT_READ"); Patient p=patients.findById(patientId); if(p==null) throw new ServiceException("Patient introuvable"); var d=dossiers.findByPatientId(patientId); if(d==null) throw new ServiceException("Dossier médical introuvable"); return new DossierMedicalDto(d.id(),d.numero(),d.patientId(),d.dateCreation(),d.dateDerniereMiseAJour()); }
+    @Override public DossierMedicalDto getDossier(long patientId) { require("CLINICAL_READ"); Patient p=patients.findById(patientId); if(p==null) throw new ServiceException("Patient introuvable"); var d=dossiers.findByPatientId(patientId); if(d==null) throw new ServiceException("Dossier médical introuvable"); return new DossierMedicalDto(d.id(),d.numero(),d.patientId(),d.dateCreation(),d.dateDerniereMiseAJour()); }
     private Patient findUnarchived(long id){Patient p=patients.findByIdAndNotArchived(id);if(p==null)throw new ServiceException("Patient introuvable ou archivé");return p;}
-    private static void validate(String nom,String prenom,LocalDate dob){if(nom==null||nom.isBlank())throw new ServiceException("Le nom est obligatoire");if(prenom==null||prenom.isBlank())throw new ServiceException("Le prénom est obligatoire");if(dob==null)throw new ServiceException("La date de naissance est obligatoire");if(dob.isAfter(LocalDate.now()))throw new ServiceException("La date de naissance ne peut pas être dans le futur");}
+    private static void validate(String nom,String prenom,LocalDate dob){if(nom==null||nom.isBlank())throw new ServiceException("Le nom est obligatoire");if(prenom==null||prenom.isBlank())throw new ServiceException("Le prénom est obligatoire");validateOptional(nom,100,"Nom");validateOptional(prenom,100,"Prénom");if(dob==null)throw new ServiceException("La date de naissance est obligatoire");if(dob.isAfter(LocalDate.now()))throw new ServiceException("La date de naissance ne peut pas être dans le futur");}
+    private static void validateOptional(String value,int max,String label){if(value!=null&&value.trim().length()>max)throw new ServiceException(label+" ne peut pas dépasser "+max+" caractères");}
+    private static void validateEmail(String email){if(email!=null&&!email.isBlank()&&!email.trim().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))throw new ServiceException("Adresse email invalide");validateOptional(email,190,"Email");}
     private static String clean(String value){return value==null||value.isBlank()?null:value.trim();}
-    private static String normalizeBlood(String value){String v=clean(value);if(v==null)return "INCONNU";v=v.toUpperCase();if(!java.util.Set.of("A_POSITIF","A_NEGATIF","B_POSITIF","B_NEGATIF","AB_POSITIF","AB_NEGATIF","O_POSITIF","O_NEGATIF","INCONNU").contains(v))throw new ServiceException("Groupe sanguin invalide");return v;}
     private static int age(LocalDate dob){return Period.between(dob,LocalDate.now()).getYears();}
-    private static PatientDetailsDto details(Patient p){return new PatientDetailsDto(p.id(),p.nom(),p.prenom(),p.dateNaissance(),age(p.dateNaissance()),p.sexe(),p.cin(),p.passeport(),p.telephone(),p.email(),p.adresse(),p.profession(),p.groupeSanguin(),p.mutuelle(),p.numeroAssurance(),p.contactUrgenceNom(),p.contactUrgenceTelephone(),p.archive(),p.createdAt());}
+    private static PatientDetailsDto details(Patient p){return new PatientDetailsDto(p.id(),p.nom(),p.prenom(),p.dateNaissance(),age(p.dateNaissance()),p.sexe(),p.cin(),p.passeport(),p.telephone(),p.email(),p.adresse(),p.profession(),p.mutuelle(),p.numeroAssurance(),p.contactUrgenceNom(),p.contactUrgenceTelephone(),p.archive(),p.createdAt());}
     private static void require(String privilege){if(!SessionManager.hasPrivilege(privilege))throw new ServiceException("Accès refusé : privilège " + privilege + " requis");}
 }
