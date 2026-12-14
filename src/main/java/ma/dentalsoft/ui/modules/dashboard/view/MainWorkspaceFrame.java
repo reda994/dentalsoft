@@ -23,8 +23,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.List;
 
 public class MainWorkspaceFrame extends JFrame {
     private final AuthService authService;
@@ -165,7 +163,7 @@ public class MainWorkspaceFrame extends JFrame {
         JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshAbsences());
         JButton add = Theme.primaryButton("Ajouter"); add.addActionListener(e -> editAbsence(0));
         JButton edit = Theme.secondaryButton("Modifier"); edit.addActionListener(e -> editSelectedAbsence());
-        JButton delete = Theme.secondaryButton("Supprimer"); delete.addActionListener(e -> deleteSelectedAbsence());
+        JButton delete = Theme.secondaryButton("Désactiver"); delete.addActionListener(e -> deleteSelectedAbsence());
         actions.add(refresh); actions.add(add); actions.add(edit); actions.add(delete); panel.add(actions, BorderLayout.NORTH);
         absenceModel = model("ID", "Début", "Fin", "Motif", "Actif"); absenceTable = new JTable(absenceModel); absenceTable.setDefaultEditor(Object.class, null); absenceTable.setAutoCreateRowSorter(true); panel.add(new JScrollPane(absenceTable), BorderLayout.CENTER);
         refreshAbsences(); return panel;
@@ -202,8 +200,9 @@ public class MainWorkspaceFrame extends JFrame {
 
     private void refreshQueue() {
         if (queueModel == null) return; queueModel.setRowCount(0);
-        String sql="SELECT r.id_rdv,p.nom,p.prenom,u.prenom,u.nom,r.debut,r.arrivee_at,r.statut FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier JOIN patients p ON p.id_patient=d.id_patient JOIN utilisateurs u ON u.id_utilisateur=r.id_medecin WHERE r.statut IN ('PLANIFIE','CONFIRME','ARRIVE')"+(principal.role()==RoleType.MEDECIN?" AND r.id_medecin=?":"")+" ORDER BY CASE r.statut WHEN 'ARRIVE' THEN 0 ELSE 1 END,r.arrivee_at,r.debut";
-        try (PreparedStatement ps=connection.prepareStatement(sql)) { if(principal.role()==RoleType.MEDECIN) ps.setLong(1,principal.id()); try(ResultSet rs=ps.executeQuery()){while(rs.next()) queueModel.addRow(new Object[]{rs.getLong(1),rs.getString(3)+" "+rs.getString(2),rs.getString(4)+" "+rs.getString(5),rs.getTimestamp(6).toLocalDateTime(),rs.getTimestamp(7)==null?"":rs.getTimestamp(7).toLocalDateTime(),rs.getString(8)});}} catch(SQLException ex){showError("Chargement de la file impossible",ex);}
+        LocalDate today=LocalDate.now();
+        String sql="SELECT r.id_rdv,p.nom,p.prenom,u.prenom,u.nom,r.debut,r.arrivee_at,r.statut FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier JOIN patients p ON p.id_patient=d.id_patient JOIN utilisateurs u ON u.id_utilisateur=r.id_medecin WHERE r.debut>=? AND r.debut<? AND r.statut IN ('PLANIFIE','CONFIRME','ARRIVE')"+(principal.role()==RoleType.MEDECIN?" AND r.id_medecin=?":"")+" ORDER BY CASE r.statut WHEN 'ARRIVE' THEN 0 ELSE 1 END,r.arrivee_at,r.debut";
+        try (PreparedStatement ps=connection.prepareStatement(sql)) { ps.setObject(1,today.atStartOfDay()); ps.setObject(2,today.plusDays(1).atStartOfDay()); if(principal.role()==RoleType.MEDECIN) ps.setLong(3,principal.id()); try(ResultSet rs=ps.executeQuery()){while(rs.next()) queueModel.addRow(new Object[]{rs.getLong(1),rs.getString(3)+" "+rs.getString(2),rs.getString(4)+" "+rs.getString(5),rs.getTimestamp(6).toLocalDateTime(),rs.getTimestamp(7)==null?"":rs.getTimestamp(7).toLocalDateTime(),rs.getString(8)});}} catch(SQLException ex){showError("Chargement de la file impossible",ex);}
     }
 
     private void refreshAbsences() {
@@ -218,7 +217,7 @@ public class MainWorkspaceFrame extends JFrame {
         loadDoctors(doctors);
         JTextField date=new JTextField(LocalDate.now().toString()),start=new JTextField("09:00"),end=new JTextField("09:30"),reason=new JTextField();
         Object[] form={"Patient (dossier médical existant)",patients,"Médecin",doctors,"Date (AAAA-MM-JJ)",date,"Début (HH:MM)",start,"Fin (HH:MM)",end,"Motif",reason};
-        if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_patient,r.id_medecin,r.debut,r.fin,r.motif FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier WHERE r.id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next())return;if(!selectComboId(patients,rs.getLong(1))||!selectComboId(doctors,rs.getLong(2))){Alert.error(this,"Le patient est archivé ou le médecin est inactif; ce rendez-vous ne peut pas être modifié avec les sélections disponibles.");return;}LocalDateTime a=rs.getTimestamp(3).toLocalDateTime(),b=rs.getTimestamp(4).toLocalDateTime();date.setText(a.toLocalDate().toString());start.setText(a.toLocalTime().toString());end.setText(b.toLocalTime().toString());reason.setText(rs.getString(5));}catch(SQLException ex){showError("Lecture du rendez-vous impossible",ex);return;}}
+        if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_patient,r.id_medecin,r.debut,r.fin,r.motif,r.statut FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier WHERE r.id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next()){Alert.error(this,"Rendez-vous introuvable.");return;}String currentStatus=rs.getString(6);if(!"PLANIFIE".equals(currentStatus)&&!"CONFIRME".equals(currentStatus)){Alert.error(this,"Seuls les rendez-vous planifiés ou confirmés peuvent être modifiés.");return;}if(!selectComboId(patients,rs.getLong(1))||!selectComboId(doctors,rs.getLong(2))){Alert.error(this,"Le patient est archivé ou le médecin est inactif; ce rendez-vous ne peut pas être modifié avec les sélections disponibles.");return;}LocalDateTime a=rs.getTimestamp(3).toLocalDateTime(),b=rs.getTimestamp(4).toLocalDateTime();date.setText(a.toLocalDate().toString());start.setText(a.toLocalTime().toString());end.setText(b.toLocalTime().toString());reason.setText(rs.getString(5));}catch(SQLException ex){showError("Lecture du rendez-vous impossible",ex);return;}}
         if(JOptionPane.showConfirmDialog(this,form,id==0?"Nouveau rendez-vous":"Modifier le rendez-vous",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
             long patient=parseComboId(patients),doctor=parseComboId(doctors); LocalDate day=LocalDate.parse(date.getText().trim()); LocalTime t1=LocalTime.parse(start.getText().trim()),t2=LocalTime.parse(end.getText().trim()); LocalDateTime from=day.atTime(t1),to=day.atTime(t2);
@@ -279,7 +278,7 @@ public class MainWorkspaceFrame extends JFrame {
         JTextField start=new JTextField(LocalDateTime.now().withSecond(0).withNano(0).toString());
         JTextField end=new JTextField(LocalDateTime.now().plusHours(1).withSecond(0).withNano(0).toString());
         JTextField reason=new JTextField();
-        if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT debut,fin,motif FROM indisponibilites WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE",false,id,principal.id());ResultSet rs=ps.executeQuery()){if(!rs.next())return;start.setText(rs.getTimestamp(1).toLocalDateTime().toString());end.setText(rs.getTimestamp(2).toLocalDateTime().toString());reason.setText(rs.getString(3));}catch(SQLException ex){showError("Lecture impossible",ex);return;}}
+        if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT debut,fin,motif FROM indisponibilites WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE",false,id,principal.id());ResultSet rs=ps.executeQuery()){if(!rs.next()){Alert.error(this,"Cette indisponibilité n'est plus active ou ne vous appartient pas.");return;}start.setText(rs.getTimestamp(1).toLocalDateTime().toString());end.setText(rs.getTimestamp(2).toLocalDateTime().toString());reason.setText(rs.getString(3));}catch(SQLException ex){showError("Lecture impossible",ex);return;}}
         Object[] form={"Début (AAAA-MM-JJTHH:MM)",start,"Fin (AAAA-MM-JJTHH:MM)",end,"Motif",reason};
         if(JOptionPane.showConfirmDialog(this,form,id==0?"Ajouter indisponibilité":"Modifier indisponibilité",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
