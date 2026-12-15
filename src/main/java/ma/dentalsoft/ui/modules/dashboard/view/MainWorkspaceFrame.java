@@ -301,7 +301,68 @@ public class MainWorkspaceFrame extends JFrame {
 
     private void changeStatus(long id,String target){
         if(!canUseAgenda())return;
-        try{transactionManager.execute(()->{String current;long doctor;LocalDateTime endAt;try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT statut,id_medecin,fin FROM rdv WHERE id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next())throw new IllegalArgumentException("Rendez-vous introuvable.");current=rs.getString(1);doctor=rs.getLong(2);endAt=rs.getTimestamp(3).toLocalDateTime();}if(principal.role()==RoleType.MEDECIN&&doctor!=principal.id())throw new IllegalArgumentException("Vous ne pouvez gérer que vos rendez-vous.");boolean allowed=switch(target){case "CONFIRME"->principal.role()==RoleType.SECRETAIRE&&current.equals("PLANIFIE");case "ANNULE"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"));case "ABSENT"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"))&&!LocalDateTime.now().isBefore(endAt);case "ARRIVE"->principal.role()==RoleType.SECRETAIRE&&(current.equals("PLANIFIE")||current.equals("CONFIRME"));case "EN_COURS"->principal.role()==RoleType.MEDECIN&&current.equals("ARRIVE");case "TERMINE"->principal.role()==RoleType.MEDECIN&&current.equals("EN_COURS");default->false;};if(!allowed)throw new IllegalArgumentException("Transition de statut non autorisée : "+current+" → "+target+".");try(PreparedStatement ps=connection.prepareStatement(target.equals("ARRIVE")?"UPDATE rdv SET statut=?,arrivee_at=NOW() WHERE id_rdv=? AND statut=?":"UPDATE rdv SET statut=? WHERE id_rdv=? AND statut=?")){ps.setString(1,target);ps.setLong(2,id);ps.setString(3,current);if(ps.executeUpdate()==0)throw new IllegalArgumentException("Le rendez-vous a changé entre-temps; actualisez puis réessayez.");}return null;});refreshAgenda();refreshQueue();}catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Changement de statut impossible":ex.getMessage());}
+        try {
+            transactionManager.execute(() -> {
+                String current;
+                long doctor;
+                LocalDateTime endAt;
+                try (PreparedStatement ps = JdbcUtil.prepareStatement(
+                        connection,
+                        "SELECT statut,id_medecin,fin FROM rdv WHERE id_rdv=? FOR UPDATE",
+                        false,
+                        id
+                ); ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Rendez-vous introuvable.");
+                    current = rs.getString(1);
+                    doctor = rs.getLong(2);
+                    endAt = rs.getTimestamp(3).toLocalDateTime();
+                }
+
+                // Une requête répétée (double clic ou rafraîchissement tardif) est idempotente.
+                if (current.equals(target)) return null;
+                if (principal.role() == RoleType.MEDECIN && doctor != principal.id()) {
+                    throw new IllegalArgumentException("Vous ne pouvez gérer que vos rendez-vous.");
+                }
+
+                boolean allowed = switch (target) {
+                    case "CONFIRME" -> principal.role() == RoleType.SECRETAIRE && current.equals("PLANIFIE");
+                    case "ANNULE" -> principal.role() == RoleType.SECRETAIRE
+                            && (current.equals("PLANIFIE") || current.equals("CONFIRME"));
+                    case "ABSENT" -> principal.role() == RoleType.SECRETAIRE
+                            && (current.equals("PLANIFIE") || current.equals("CONFIRME"))
+                            && !LocalDateTime.now().isBefore(endAt);
+                    case "ARRIVE" -> principal.role() == RoleType.SECRETAIRE
+                            && (current.equals("PLANIFIE") || current.equals("CONFIRME"));
+                    case "EN_COURS" -> principal.role() == RoleType.MEDECIN && current.equals("ARRIVE");
+                    case "TERMINE" -> principal.role() == RoleType.MEDECIN && current.equals("EN_COURS");
+                    default -> false;
+                };
+                if (!allowed) {
+                    throw new IllegalArgumentException(
+                            "Transition de statut non autorisée : " + current + " → " + target + "."
+                    );
+                }
+
+                String sql = target.equals("ARRIVE")
+                        ? "UPDATE rdv SET statut=?,arrivee_at=NOW() WHERE id_rdv=? AND statut=?"
+                        : "UPDATE rdv SET statut=? WHERE id_rdv=? AND statut=?";
+                try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                    ps.setString(1, target);
+                    ps.setLong(2, id);
+                    ps.setString(3, current);
+                    if (ps.executeUpdate() == 0) {
+                        throw new IllegalArgumentException(
+                                "Le rendez-vous a changé entre-temps; actualisez puis réessayez."
+                        );
+                    }
+                }
+                return null;
+            });
+            refreshAgenda();
+            refreshQueue();
+        } catch (Exception ex) {
+            Alert.error(this, ex.getMessage() == null ? "Changement de statut impossible" : ex.getMessage());
+        }
     }
 
     private void editAbsence(long id){
