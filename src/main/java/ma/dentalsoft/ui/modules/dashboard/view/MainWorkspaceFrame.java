@@ -289,6 +289,12 @@ public class MainWorkspaceFrame extends JFrame {
                     throw new IllegalArgumentException("Vous ne pouvez gérer que vos rendez-vous.");
                 }
 
+                // L'arrivée peut être déclenchée depuis l'agenda ou la file.
+                // Une seconde activation ne doit ni échouer ni réinitialiser arrivee_at.
+                if ("ARRIVE".equals(target) && "ARRIVE".equals(current)) {
+                    return null;
+                }
+
                 boolean scheduledToday = LocalDate.now().equals(endAt.toLocalDate());
                 boolean allowed = switch (target) {
                     case "CONFIRME" -> principal.role() == RoleType.SECRETAIRE && current.equals("PLANIFIE");
