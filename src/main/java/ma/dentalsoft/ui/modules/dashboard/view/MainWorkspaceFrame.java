@@ -12,6 +12,8 @@ import ma.dentalsoft.ui.modules.patient.view.PatientManagementPanel;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
 import ma.dentalsoft.ui.modules.authentication.view.UserProfileDialog;
 import ma.dentalsoft.ui.modules.clinical.ClinicalLauncher;
+import ma.dentalsoft.ui.modules.agenda.controller.api.AgendaController;
+import ma.dentalsoft.ui.modules.agenda.view.AgendaView;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
 import ma.dentalsoft.ui.modules.administration.view.AdministrationDialogs;
@@ -139,7 +141,9 @@ public class MainWorkspaceFrame extends JFrame {
 
     private JComponent buildM3() {
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Agenda", buildAgenda());
+        AgendaController agendaController = ApplicationContext.getInstance().getBean(AgendaController.class);
+        if (agendaController != null) tabs.addTab("Agenda", new AgendaView(agendaController, principal));
+        tabs.addTab("Gestion RDV", buildAgenda());
         tabs.addTab("File d'attente", buildQueue());
         if (principal.role() == RoleType.MEDECIN) tabs.addTab("Mes indisponibilités", buildAbsences());
         if (SessionManager.hasPrivilege("PATIENT_READ")) {
