@@ -25,6 +25,7 @@ public class Utilisateur {
     private LocalDateTime lastLoginDate;
     private String avatar;
     private Role role;
+    private Boolean actif = Boolean.TRUE;
 
     public String getNomComplet() {
         String p = (prenom != null && !prenom.isBlank()) ? prenom.trim() : "";

@@ -17,5 +17,4 @@ public class Staff extends Utilisateur {
     private Integer soldeConge;
     private String matricule;
     private String fonction;
-    private Boolean actif;
 }
