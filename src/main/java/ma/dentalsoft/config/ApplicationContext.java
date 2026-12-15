@@ -2,6 +2,12 @@ package ma.dentalsoft.config;
 
 import ma.dentalsoft.repository.api.security.RoleRepo;
 import ma.dentalsoft.repository.api.security.UserRepo;
+import ma.dentalsoft.repository.api.agenda.RdvRepo;
+import ma.dentalsoft.repository.api.agenda.IndisponibiliteRepo;
+import ma.dentalsoft.repository.mySql.agenda.RdvRepoImpl;
+import ma.dentalsoft.repository.mySql.agenda.IndisponibiliteRepoImpl;
+import ma.dentalsoft.service.agenda.api.AgendaService;
+import ma.dentalsoft.service.agenda.impl.AgendaServiceImpl;
 import ma.dentalsoft.repository.api.patient.PatientRepo;
 import ma.dentalsoft.repository.api.patient.DossierMedicalRepo;
 import ma.dentalsoft.repository.api.patient.AntecedentRepo;
@@ -40,6 +46,8 @@ import ma.dentalsoft.service.security.authentication.api.LoginFormValidator;
 import ma.dentalsoft.service.security.authentication.api.PasswordEncoder;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
+import ma.dentalsoft.ui.modules.agenda.controller.api.AgendaController;
+import ma.dentalsoft.ui.modules.agenda.controller.impl.AgendaControllerImpl;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -68,6 +76,14 @@ public class ApplicationContext {
 
             var txManager = new JdbcTransactionManager(connection);
             beans.put(JdbcTransactionManager.class, txManager);
+
+            RdvRepo rdvRepo = new RdvRepoImpl(connection);
+            IndisponibiliteRepo indisponibiliteRepo = new IndisponibiliteRepoImpl(connection);
+            AgendaService agendaService = new AgendaServiceImpl(rdvRepo, indisponibiliteRepo, txManager);
+            beans.put(RdvRepo.class, rdvRepo);
+            beans.put(IndisponibiliteRepo.class, indisponibiliteRepo);
+            beans.put(AgendaService.class, agendaService);
+            beans.put(AgendaController.class, new AgendaControllerImpl(agendaService));
 
             PatientRepo patientRepo = new PatientRepoImpl(connection);
             DossierMedicalRepo dossierRepo = new DossierMedicalRepoImpl(connection);
@@ -138,7 +154,7 @@ public class ApplicationContext {
 
     public static ApplicationContext getInstance() { return INSTANCE; }
     public <T> T getBean(Class<T> clazz) { return clazz.cast(beans.get(clazz)); }
-    public boolean isReady() { return initializationError == null && connection != null && beans.containsKey(LoginController.class) && beans.containsKey(PatientController.class); }
+    public boolean isReady() { return initializationError == null && connection != null && beans.containsKey(LoginController.class) && beans.containsKey(PatientController.class) && beans.containsKey(AgendaController.class); }
 
     public String getInitializationError() {
         if (initializationError != null && !initializationError.isBlank()) return initializationError;
