@@ -2,6 +2,7 @@
 package ma.dentalsoft.repository.mySql.clinical;
 
 import ma.dentalsoft.domain.clinical.Intervention;
+import ma.dentalsoft.dto.clinical.ActeCategoryStatisticDTO;
 import ma.dentalsoft.repository.api.clinical.InterventionRepo;
 import ma.dentalsoft.repository.jdbc.JdbcUtil;
 import ma.dentalsoft.shared.RepositoryException;
@@ -89,6 +90,28 @@ public class InterventionRepoImpl implements InterventionRepo {
             return statement.executeUpdate() > 0;
         } catch (SQLException e) {
             throw JdbcUtil.dataAccessException("Erreur pendant la suppression de l'intervention " + id, e);
+        }
+    }
+
+    @Override
+    public List<ActeCategoryStatisticDTO> statisticsByActCategory() {
+        String sql = "SELECT a.categorie, COUNT(i.id_intervention) AS nombre_interventions, "
+                + "COALESCE(SUM(i.quantite), 0) AS quantite_totale, "
+                + "COALESCE(SUM(i.quantite * i.prix_unitaire), 0.00) AS montant_total "
+                + "FROM actes a LEFT JOIN interventions i ON i.id_acte = a.id_acte "
+                + "AND i.id_consultation IN (SELECT id_consultation FROM consultations WHERE statut = 'VALIDEE') "
+                + "GROUP BY a.categorie ORDER BY a.categorie";
+        List<ActeCategoryStatisticDTO> statistics = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet rows = statement.executeQuery()) {
+            while (rows.next()) {
+                statistics.add(new ActeCategoryStatisticDTO(rows.getString("categorie"),
+                        rows.getLong("nombre_interventions"), rows.getLong("quantite_totale"),
+                        rows.getBigDecimal("montant_total")));
+            }
+            return statistics;
+        } catch (SQLException e) {
+            throw JdbcUtil.dataAccessException("Erreur de calcul des statistiques par catégorie d'acte", e);
         }
     }
 

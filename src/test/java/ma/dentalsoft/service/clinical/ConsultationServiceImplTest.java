@@ -144,6 +144,7 @@ class ConsultationServiceImplTest {
 
     private static void setDoctorSession() {
         SessionManager.setSession(new UserPrincipal(DOCTOR_ID, "Docteur Test", "test@example.ma", "docteur.test",
-                RoleType.MEDECIN, null, List.of("CLINICAL_READ", "CLINICAL_WRITE", "PATIENT_READ"), null, null));
+                RoleType.MEDECIN, null, List.of("CLINICAL_READ", "CLINICAL_WRITE", "PATIENT_READ"), null, null,
+                List.of(RoleType.MEDECIN)));
     }
 }

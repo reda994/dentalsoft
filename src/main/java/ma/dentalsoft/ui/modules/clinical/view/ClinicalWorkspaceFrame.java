@@ -3,6 +3,7 @@ package ma.dentalsoft.ui.modules.clinical.view;
 import ma.dentalsoft.dto.clinical.ActeDTO;
 import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.dto.clinical.InterventionDTO;
+import ma.dentalsoft.dto.clinical.ActeCategoryStatisticDTO;
 import ma.dentalsoft.ui.modules.clinical.controller.ClinicalController;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
@@ -24,6 +25,8 @@ public class ClinicalWorkspaceFrame extends JFrame {
     private final JTable acteTable = new JTable(acteModel);
     private final JTable consultationTable = new JTable(consultationModel);
     private final JTable interventionTable = new JTable(interventionModel);
+    private final DefaultTableModel statisticModel = model("Categorie", "Nombre interventions", "Quantite totale", "Montant total");
+    private final JTable statisticTable = new JTable(statisticModel);
     private final JTextField acteLibelle = field();
     private final JTextField acteCategorie = field();
     private final JTextField actePrix = field();
@@ -80,6 +83,7 @@ public class ClinicalWorkspaceFrame extends JFrame {
         tabs.addTab("Catalogue des actes", buildActesPanel());
         tabs.addTab("Consultations", buildConsultationsPanel());
         tabs.addTab("Interventions", buildInterventionsPanel());
+        tabs.addTab("Statistiques par categorie", buildActStatisticsPanel());
 
         status.setFont(Theme.font(Font.PLAIN, 12));
         status.setForeground(Theme.TEXT_MUTED);
@@ -253,6 +257,21 @@ public class ClinicalWorkspaceFrame extends JFrame {
         return panel;
     }
 
+    private JPanel buildActStatisticsPanel() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBackground(Theme.BACKGROUND);
+        panel.setBorder(new EmptyBorder(14, 4, 4, 4));
+        styleTable(statisticTable);
+        panel.add(new JScrollPane(statisticTable), BorderLayout.CENTER);
+        JButton refresh = Theme.secondaryButton("Actualiser");
+        refresh.addActionListener(event -> controller.refreshActStatistics());
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        controls.setOpaque(false);
+        controls.add(refresh);
+        panel.add(controls, BorderLayout.SOUTH);
+        return panel;
+    }
+
     private void withActeValues(ActeAction action) {
         try {
             action.run(acteLibelle.getText(), acteCategorie.getText(), actePrix.getText());
@@ -371,6 +390,14 @@ public class ClinicalWorkspaceFrame extends JFrame {
         for (ActeDTO acte : actes) {
             acteModel.addRow(new Object[]{acte.idActe(), acte.libelle(), acte.categorie(), acte.prixBase(), acte.actif()});
             if (acte.actif()) acteChoice.addItem(new ActeChoice(acte));
+        }
+    }
+
+    public void showActStatistics(List<ActeCategoryStatisticDTO> values) {
+        statisticModel.setRowCount(0);
+        for (ActeCategoryStatisticDTO value : values) {
+            statisticModel.addRow(new Object[]{value.categorie(), value.nombreInterventions(),
+                    value.quantiteTotale(), value.montantTotal()});
         }
     }
 

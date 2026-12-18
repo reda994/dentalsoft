@@ -47,5 +47,5 @@ public class RdvRepoImpl implements RdvRepo {
     private List<Rdv> query(String sql,Object...p){try(PreparedStatement s=c.prepareStatement(sql)){bind(s,p);try(ResultSet r=s.executeQuery()){List<Rdv> out=new ArrayList<>();while(r.next())out.add(map(r));return out;}}catch(SQLException e){throw new RepositoryException("Lecture des rendez-vous impossible",e);}}
     private boolean exists(String sql,Object...p){try(PreparedStatement s=c.prepareStatement(sql)){bind(s,p);try(ResultSet r=s.executeQuery()){return r.next();}}catch(SQLException e){throw new RepositoryException("Vérification agenda impossible",e);}}
     private int execute(String sql,Object...p){try(PreparedStatement s=c.prepareStatement(sql)){bind(s,p);return s.executeUpdate();}catch(SQLException e){throw new RepositoryException("Mise à jour agenda impossible",e);}}
-    private void bind(PreparedStatement s,Object...p)throws SQLException{for(int i=0;i<p.length;i++){Object v=p[i];if(v instanceof LocalDateTime d)s.setTimestamp(i+1,Timestamp.valueOf(d));else s.setObject(i+1,v);}}
+    private void bind(PreparedStatement s,Object...p)throws SQLException{for(int i=0;i<p.length;i++){Object v=p[i];if(v instanceof LocalDateTime d)s.setTimestamp(i+1,Timestamp.valueOf(d));else if(v instanceof Enum<?> e)s.setString(i+1,e.name());else s.setObject(i+1,v);}}
 }

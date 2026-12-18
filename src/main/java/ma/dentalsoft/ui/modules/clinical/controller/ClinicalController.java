@@ -3,6 +3,7 @@ package ma.dentalsoft.ui.modules.clinical.controller;
 import ma.dentalsoft.dto.clinical.ActeDTO;
 import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.dto.clinical.InterventionDTO;
+import ma.dentalsoft.dto.clinical.ActeCategoryStatisticDTO;
 import ma.dentalsoft.service.clinical.ClinicalModule;
 import ma.dentalsoft.ui.modules.clinical.view.ClinicalWorkspaceFrame;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
@@ -32,10 +33,15 @@ public class ClinicalController {
         view.setVisible(true);
         refreshActes();
         refreshConsultations();
+        refreshActStatistics();
     }
 
     public void refreshActes() {
         execute(() -> module.actes().findAll(), view::showActes, null);
+    }
+
+    public void refreshActStatistics() {
+        execute(() -> module.interventions().statisticsByActCategory(), view::showActStatistics, null);
     }
 
     public void createActe(String libelle, String categorie, String prix) {

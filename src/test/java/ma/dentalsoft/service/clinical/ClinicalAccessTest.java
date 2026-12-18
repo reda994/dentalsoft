@@ -34,6 +34,6 @@ class ClinicalAccessTest {
 
     private static UserPrincipal principal(RoleType role, List<String> privileges) {
         return new UserPrincipal(7L, "Médecin Test", "test@example.ma", "medecin.test",
-                role, null, privileges, null, null);
+                role, null, privileges, null, null, List.of(role));
     }
 }

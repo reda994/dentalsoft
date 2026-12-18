@@ -1,6 +1,8 @@
 package ma.dentalsoft.service.clinical.impl;
 
 import ma.dentalsoft.domain.clinical.Consultation;
+import ma.dentalsoft.domain.enums.StatutRdv;
+import ma.dentalsoft.service.agenda.api.AgendaService;
 import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.repository.api.clinical.ConsultationRepo;
 import ma.dentalsoft.service.patient.api.PatientService;
@@ -16,14 +18,21 @@ public class ConsultationServiceImpl implements ConsultationService {
     private final ConsultationRepo consultationRepo;
     private final PatientService patientService;
     private final JdbcTransactionManager transactionManager;
+    private final AgendaService agendaService;
 
     public ConsultationServiceImpl(ConsultationRepo consultationRepo, PatientService patientService,
                                    JdbcTransactionManager transactionManager) {
+        this(consultationRepo, patientService, transactionManager, null);
+    }
+
+    public ConsultationServiceImpl(ConsultationRepo consultationRepo, PatientService patientService,
+                                   JdbcTransactionManager transactionManager, AgendaService agendaService) {
         if (consultationRepo == null || patientService == null || transactionManager == null)
             throw new IllegalArgumentException("Le repository, PatientService et le gestionnaire de transaction sont obligatoires");
         this.consultationRepo = consultationRepo;
         this.patientService = patientService;
         this.transactionManager = transactionManager;
+        this.agendaService = agendaService;
     }
 
     @Override
@@ -34,6 +43,15 @@ public class ConsultationServiceImpl implements ConsultationService {
                 dto.dateConsultation(), dto.observation(), "BROUILLON");
         return transactionManager.execute(() -> {
             requirePatientNotArchived(dto.idDossier());
+            if (dto.idRdv() != null) {
+                if (agendaService == null) throw new ServiceException("Le service des rendez-vous n'est pas disponible");
+                var rdv = agendaService.findById(dto.idRdv());
+                if (!dto.idDossier().equals(rdv.dossierId()) || !doctor.id().equals(rdv.medecinId()))
+                    throw new ServiceException("Le rendez-vous doit appartenir au dossier et au médecin connectés");
+                if (rdv.statut() != StatutRdv.ARRIVE && rdv.statut() != StatutRdv.EN_COURS)
+                    throw new ServiceException("Le rendez-vous doit être marqué ARRIVE avant la consultation");
+                agendaService.transition(dto.idRdv(), StatutRdv.EN_COURS);
+            }
             return toDto(consultationRepo.save(consultation));
         });
     }
