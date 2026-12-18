@@ -51,6 +51,15 @@ public class MainWorkspaceFrame extends JFrame {
     private JTextField dateFilter;
     private JComboBox<String> doctorFilter;
     private JComboBox<String> statusFilter;
+    private JButton editRdvButton;
+    private JButton confirmRdvButton;
+    private JButton cancelRdvButton;
+    private JButton absentRdvButton;
+    private JButton arrivalRdvButton;
+    private JButton startRdvButton;
+    private JButton finishRdvButton;
+    private JButton arrivalQueueButton;
+    private JButton startQueueButton;
 
     public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController, PatientController patientController) {
         this.principal = principal;
@@ -161,17 +170,20 @@ public class MainWorkspaceFrame extends JFrame {
         else { doctorFilter.addItem("Tous les médecins"); loadDoctors(doctorFilter); }
         JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshAgenda());
         JButton add = Theme.primaryButton("Ajouter"); add.setEnabled(principal.role() == RoleType.SECRETAIRE); add.addActionListener(e -> editAppointment(0));
-        JButton edit = Theme.secondaryButton("Modifier"); edit.setEnabled(principal.role() == RoleType.SECRETAIRE); edit.addActionListener(e -> editSelectedAppointment());
-        JButton confirm = Theme.secondaryButton("Confirmer"); confirm.setEnabled(principal.role() == RoleType.SECRETAIRE); confirm.addActionListener(e -> changeSelectedStatus("CONFIRME"));
-        JButton cancel = Theme.secondaryButton("Annuler"); cancel.setEnabled(principal.role() == RoleType.SECRETAIRE); cancel.addActionListener(e -> changeSelectedStatus("ANNULE"));
-        JButton absent = Theme.secondaryButton("Marquer absent"); absent.setEnabled(principal.role() == RoleType.SECRETAIRE); absent.addActionListener(e -> changeSelectedStatus("ABSENT"));
-        JButton arrived = Theme.secondaryButton("Enregistrer l'arrivée"); arrived.setEnabled(principal.role() == RoleType.SECRETAIRE); arrived.addActionListener(e -> changeSelectedStatus("ARRIVE"));
-        JButton start = Theme.secondaryButton("Démarrer consultation"); start.setEnabled(principal.role() == RoleType.MEDECIN); start.addActionListener(e -> changeSelectedStatus("EN_COURS"));
-        JButton finish = Theme.secondaryButton("Terminer consultation"); finish.setEnabled(principal.role() == RoleType.MEDECIN); finish.addActionListener(e -> changeSelectedStatus("TERMINE"));
+        editRdvButton = Theme.secondaryButton("Modifier"); editRdvButton.setEnabled(false); editRdvButton.addActionListener(e -> editSelectedAppointment());
+        confirmRdvButton = Theme.secondaryButton("Confirmer"); confirmRdvButton.setEnabled(false); confirmRdvButton.addActionListener(e -> changeSelectedStatus("CONFIRME"));
+        cancelRdvButton = Theme.secondaryButton("Annuler"); cancelRdvButton.setEnabled(false); cancelRdvButton.addActionListener(e -> changeSelectedStatus("ANNULE"));
+        absentRdvButton = Theme.secondaryButton("Marquer absent"); absentRdvButton.setEnabled(false); absentRdvButton.addActionListener(e -> changeSelectedStatus("ABSENT"));
+        arrivalRdvButton = Theme.secondaryButton("Enregistrer l'arrivée"); arrivalRdvButton.setEnabled(false); arrivalRdvButton.addActionListener(e -> changeSelectedStatus("ARRIVE"));
+        startRdvButton = Theme.secondaryButton("Démarrer consultation"); startRdvButton.setEnabled(false); startRdvButton.addActionListener(e -> changeSelectedStatus("EN_COURS"));
+        finishRdvButton = Theme.secondaryButton("Terminer consultation"); finishRdvButton.setEnabled(false); finishRdvButton.addActionListener(e -> changeSelectedStatus("TERMINE"));
         filters.add(new JLabel("Date (AAAA-MM-JJ)")); filters.add(dateFilter); filters.add(new JLabel("Médecin")); filters.add(doctorFilter); filters.add(new JLabel("Statut")); filters.add(statusFilter);
-        for (JButton b : new JButton[]{refresh, add, edit, confirm, cancel, arrived, absent, start, finish}) filters.add(b);
+        for (JButton b : new JButton[]{refresh, add, editRdvButton, confirmRdvButton, cancelRdvButton, arrivalRdvButton, absentRdvButton, startRdvButton, finishRdvButton}) filters.add(b);
         panel.add(filters, BorderLayout.NORTH);
         agendaModel = model("ID", "Patient", "Médecin", "Date", "Début", "Fin", "Motif", "Statut"); agendaTable = new JTable(agendaModel); agendaTable.setDefaultEditor(Object.class, null); agendaTable.setAutoCreateRowSorter(true);
+        agendaTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) updateAgendaActionButtons();
+        });
         panel.add(new JScrollPane(agendaTable), BorderLayout.CENTER);
         dateFilter.addActionListener(e -> refreshAgenda()); doctorFilter.addActionListener(e -> refreshAgenda()); statusFilter.addActionListener(e -> refreshAgenda());
         refreshAgenda();
@@ -182,11 +194,72 @@ public class MainWorkspaceFrame extends JFrame {
         JPanel panel = new JPanel(new BorderLayout(8, 8)); panel.setBorder(new EmptyBorder(12, 12, 12, 12)); panel.setBackground(Theme.BACKGROUND);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT)); actions.setBackground(Theme.SURFACE);
         JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshQueue());
-        JButton arrived = Theme.primaryButton("Enregistrer l'arrivée"); arrived.setEnabled(principal.role() == RoleType.SECRETAIRE); arrived.addActionListener(e -> queueTransition("ARRIVE"));
-        JButton start = Theme.secondaryButton("Démarrer consultation"); start.setEnabled(principal.role() == RoleType.MEDECIN); start.addActionListener(e -> queueTransition("EN_COURS"));
-        actions.add(refresh); actions.add(arrived); actions.add(start); panel.add(actions, BorderLayout.NORTH);
-        queueModel = model("ID", "Patient", "Médecin", "Début prévu", "Arrivée", "Statut"); queueTable = new JTable(queueModel); queueTable.setDefaultEditor(Object.class, null); queueTable.setAutoCreateRowSorter(true); panel.add(new JScrollPane(queueTable), BorderLayout.CENTER);
+        arrivalQueueButton = Theme.primaryButton("Enregistrer l'arrivée"); arrivalQueueButton.setEnabled(false); arrivalQueueButton.addActionListener(e -> queueTransition("ARRIVE"));
+        startQueueButton = Theme.secondaryButton("Démarrer consultation"); startQueueButton.setEnabled(false); startQueueButton.addActionListener(e -> queueTransition("EN_COURS"));
+        actions.add(refresh); actions.add(arrivalQueueButton); actions.add(startQueueButton); panel.add(actions, BorderLayout.NORTH);
+        queueModel = model("ID", "Patient", "Médecin", "Début prévu", "Arrivée", "Statut"); queueTable = new JTable(queueModel); queueTable.setDefaultEditor(Object.class, null); queueTable.setAutoCreateRowSorter(true);
+        queueTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) updateQueueActionButtons();
+        });
+        panel.add(new JScrollPane(queueTable), BorderLayout.CENTER);
         refreshQueue(); return panel;
+    }
+
+    private void updateAgendaActionButtons() {
+        int selected = agendaTable == null ? -1 : agendaTable.getSelectedRow();
+        boolean secretary = principal.role() == RoleType.SECRETAIRE;
+        boolean doctor = principal.role() == RoleType.MEDECIN;
+        if (editRdvButton != null) editRdvButton.setEnabled(false);
+        if (confirmRdvButton != null) confirmRdvButton.setEnabled(false);
+        if (cancelRdvButton != null) cancelRdvButton.setEnabled(false);
+        if (absentRdvButton != null) absentRdvButton.setEnabled(false);
+        if (arrivalRdvButton != null) arrivalRdvButton.setEnabled(false);
+        if (startRdvButton != null) startRdvButton.setEnabled(false);
+        if (finishRdvButton != null) finishRdvButton.setEnabled(false);
+        if (selected < 0) return;
+
+        int row = agendaTable.convertRowIndexToModel(selected);
+        String status = String.valueOf(agendaModel.getValueAt(row, 7));
+        LocalDateTime end = selectedAgendaEnd(row);
+        boolean pending = status.equals("PLANIFIE") || status.equals("CONFIRME");
+        boolean today = end.toLocalDate().equals(LocalDate.now());
+        if (editRdvButton != null) editRdvButton.setEnabled(secretary && pending);
+        if (confirmRdvButton != null) confirmRdvButton.setEnabled(secretary && status.equals("PLANIFIE"));
+        if (cancelRdvButton != null) cancelRdvButton.setEnabled(secretary && pending);
+        if (absentRdvButton != null) absentRdvButton.setEnabled(secretary && pending && !LocalDateTime.now().isBefore(end));
+        if (arrivalRdvButton != null) arrivalRdvButton.setEnabled(secretary && pending && today);
+        if (startRdvButton != null) startRdvButton.setEnabled(doctor && status.equals("ARRIVE") && today);
+        if (finishRdvButton != null) finishRdvButton.setEnabled(doctor && status.equals("EN_COURS"));
+    }
+
+    private LocalDateTime selectedAgendaEnd(int modelRow) {
+        Object dateValue = agendaModel.getValueAt(modelRow, 3);
+        Object timeValue = agendaModel.getValueAt(modelRow, 5);
+        LocalDate date = dateValue instanceof LocalDate value ? value : LocalDate.parse(dateValue.toString());
+        LocalTime time = timeValue instanceof LocalTime value ? value : LocalTime.parse(timeValue.toString());
+        return date.atTime(time);
+    }
+
+    private void updateQueueActionButtons() {
+        int selected = queueTable == null ? -1 : queueTable.getSelectedRow();
+        if (arrivalQueueButton != null) arrivalQueueButton.setEnabled(false);
+        if (startQueueButton != null) startQueueButton.setEnabled(false);
+        if (selected < 0) return;
+
+        int row = queueTable.convertRowIndexToModel(selected);
+        String status = String.valueOf(queueModel.getValueAt(row, 5));
+        Object startValue = queueModel.getValueAt(row, 3);
+        LocalDateTime scheduled = startValue instanceof LocalDateTime value
+                ? value
+                : LocalDateTime.parse(startValue.toString().replace(' ', 'T'));
+        boolean today = scheduled.toLocalDate().equals(LocalDate.now());
+        boolean pending = status.equals("PLANIFIE") || status.equals("CONFIRME");
+        if (arrivalQueueButton != null) {
+            arrivalQueueButton.setEnabled(principal.role() == RoleType.SECRETAIRE && pending && today);
+        }
+        if (startQueueButton != null) {
+            startQueueButton.setEnabled(principal.role() == RoleType.MEDECIN && status.equals("ARRIVE") && today);
+        }
     }
 
     private JPanel buildAbsences() {
@@ -324,17 +397,19 @@ public class MainWorkspaceFrame extends JFrame {
             transactionManager.execute(() -> {
                 String current;
                 long doctor;
+                LocalDateTime scheduledAt;
                 LocalDateTime endAt;
                 try (PreparedStatement ps = JdbcUtil.prepareStatement(
                         connection,
-                        "SELECT statut,id_medecin,fin FROM rdv WHERE id_rdv=? FOR UPDATE",
+                        "SELECT statut,id_medecin,debut,fin FROM rdv WHERE id_rdv=? FOR UPDATE",
                         false,
                         id
                 ); ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) throw new IllegalArgumentException("Rendez-vous introuvable.");
                     current = rs.getString(1);
                     doctor = rs.getLong(2);
-                    endAt = rs.getTimestamp(3).toLocalDateTime();
+                    scheduledAt = rs.getTimestamp(3).toLocalDateTime();
+                    endAt = rs.getTimestamp(4).toLocalDateTime();
                 }
 
                 // Une requête répétée (double clic ou rafraîchissement tardif) est idempotente.
@@ -351,8 +426,11 @@ public class MainWorkspaceFrame extends JFrame {
                             && (current.equals("PLANIFIE") || current.equals("CONFIRME"))
                             && !LocalDateTime.now().isBefore(endAt);
                     case "ARRIVE" -> principal.role() == RoleType.SECRETAIRE
-                            && (current.equals("PLANIFIE") || current.equals("CONFIRME"));
-                    case "EN_COURS" -> principal.role() == RoleType.MEDECIN && current.equals("ARRIVE");
+                            && (current.equals("PLANIFIE") || current.equals("CONFIRME"))
+                            && scheduledAt.toLocalDate().equals(LocalDate.now());
+                    case "EN_COURS" -> principal.role() == RoleType.MEDECIN
+                            && current.equals("ARRIVE")
+                            && scheduledAt.toLocalDate().equals(LocalDate.now());
                     case "TERMINE" -> principal.role() == RoleType.MEDECIN && current.equals("EN_COURS");
                     default -> false;
                 };
