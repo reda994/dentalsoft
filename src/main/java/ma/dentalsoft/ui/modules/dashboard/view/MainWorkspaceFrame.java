@@ -246,15 +246,32 @@ public class MainWorkspaceFrame extends JFrame {
         JComboBox<String> patients=new JComboBox<>(); JComboBox<String> doctors=new JComboBox<>();
         try(PreparedStatement ps=connection.prepareStatement("SELECT p.id_patient,p.prenom,p.nom FROM patients p JOIN dossiers_medicaux d ON d.id_patient=p.id_patient WHERE p.archive=FALSE ORDER BY p.nom,p.prenom");ResultSet rs=ps.executeQuery()){while(rs.next())patients.addItem(rs.getLong(1)+" — "+rs.getString(2)+" "+rs.getString(3));}catch(SQLException ex){showError("Chargement des patients impossible",ex);return;}
         loadDoctors(doctors);
-        JTextField date=new JTextField(LocalDate.now().toString()),start=new JTextField("09:00"),end=new JTextField("09:30"),reason=new JTextField();
+        if (patients.getItemCount() == 0) {
+            Alert.error(this, "Aucun patient actif avec dossier médical n'est disponible.");
+            return;
+        }
+        if (doctors.getItemCount() == 0) {
+            Alert.error(this, "Aucun médecin actif n'est disponible.");
+            return;
+        }
+        LocalDateTime suggestedStart = LocalDateTime.now().plusMinutes(30).withSecond(0).withNano(0);
+        JTextField date=new JTextField(suggestedStart.toLocalDate().toString());
+        JTextField start=new JTextField(suggestedStart.toLocalTime().toString());
+        JTextField end=new JTextField(suggestedStart.plusMinutes(30).toLocalTime().toString());
+        JTextField reason=new JTextField();
         Object[] form={"Patient (dossier médical existant)",patients,"Médecin",doctors,"Date (AAAA-MM-JJ)",date,"Début (HH:MM)",start,"Fin (HH:MM)",end,"Motif",reason};
         if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_patient,r.id_medecin,r.debut,r.fin,r.motif FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier WHERE r.id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){if(!rs.next())return;if(!selectComboId(patients,rs.getLong(1))||!selectComboId(doctors,rs.getLong(2))){Alert.error(this,"Le patient est archivé ou le médecin est inactif; ce rendez-vous ne peut pas être modifié avec les sélections disponibles.");return;}LocalDateTime a=rs.getTimestamp(3).toLocalDateTime(),b=rs.getTimestamp(4).toLocalDateTime();date.setText(a.toLocalDate().toString());start.setText(a.toLocalTime().toString());end.setText(b.toLocalTime().toString());reason.setText(rs.getString(5));}catch(SQLException ex){showError("Lecture du rendez-vous impossible",ex);return;}}
         if(JOptionPane.showConfirmDialog(this,form,id==0?"Nouveau rendez-vous":"Modifier le rendez-vous",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
-            long patient=parseComboId(patients),doctor=parseComboId(doctors); LocalDate day=LocalDate.parse(date.getText().trim()); LocalTime t1=LocalTime.parse(start.getText().trim()),t2=LocalTime.parse(end.getText().trim()); LocalDateTime from=day.atTime(t1),to=day.atTime(t2);
+            long patient=parseComboId(patients),doctor=parseComboId(doctors);
+            if (patient <= 0 || doctor <= 0) throw new IllegalArgumentException("Sélectionnez un patient et un médecin valides.");
+            LocalDate day=LocalDate.parse(date.getText().trim());
+            LocalTime t1=LocalTime.parse(start.getText().trim()),t2=LocalTime.parse(end.getText().trim());
+            LocalDateTime from=day.atTime(t1),to=day.atTime(t2);
             if(!to.isAfter(from))throw new IllegalArgumentException("L'heure de fin doit être postérieure au début.");
             if(from.isBefore(LocalDateTime.now()))throw new IllegalArgumentException("Le rendez-vous doit être planifié à une date et une heure futures.");
-            if(reason.getText().length()>500)throw new IllegalArgumentException("Le motif ne peut pas dépasser 500 caractères.");
+            String motif = reason.getText() == null ? "" : reason.getText().trim();
+            if(motif.length()>500)throw new IllegalArgumentException("Le motif ne peut pas dépasser 500 caractères.");
             transactionManager.execute(()->{
                 validateDoctor(doctor);
                 long dossier=findPatientDossier(patient);
@@ -262,12 +279,14 @@ public class MainWorkspaceFrame extends JFrame {
                 validateNoConflict(doctor,patient,from,to,id);
                 String sql=id==0?"INSERT INTO rdv(id_dossier,id_medecin,debut,fin,motif,statut) VALUES(?,?,?,?,?,'PLANIFIE')":"UPDATE rdv SET id_dossier=?,id_medecin=?,debut=?,fin=?,motif=? WHERE id_rdv=? AND statut IN ('PLANIFIE','CONFIRME')";
                 try(PreparedStatement ps=connection.prepareStatement(sql)){
-                    ps.setLong(1,dossier);ps.setLong(2,doctor);ps.setObject(3,from);ps.setObject(4,to);ps.setString(5,reason.getText().trim());if(id!=0)ps.setLong(6,id);
+                    ps.setLong(1,dossier);ps.setLong(2,doctor);ps.setObject(3,from);ps.setObject(4,to);ps.setString(5,motif);if(id!=0)ps.setLong(6,id);
                     if(ps.executeUpdate()==0)throw new IllegalArgumentException("Rendez-vous introuvable ou non modifiable.");
                 }
                 return null;
             });
             refreshAgenda();refreshQueue();
+        }catch(DateTimeParseException ex){
+            Alert.error(this, "Date invalide : utilisez AAAA-MM-JJ et une heure au format HH:MM.");
         }catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Enregistrement impossible":ex.getMessage());}
     }
 

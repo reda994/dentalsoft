@@ -27,6 +27,7 @@ public class JdbcTransactionManager {
         } catch (Exception ex) {
             rollback(isLocalTx, ex);
             if (ex instanceof ServiceException se) throw se;
+            if (ex instanceof IllegalArgumentException validationError) throw validationError;
             throw new ServiceException("Échec de la transaction : " + ex.getMessage(), ex);
         } finally {
             restoreAutoCommit(isLocalTx);
