@@ -1,0 +1,85 @@
+DENTALSOFT — Version 03 — M6 Facturation
+
+Branche de travail
+feature/M6-facturation
+
+Modifications par fichier
+
+1. FactureEnregistree.java
+   Représente une facture relue en base, son numéro, son état, son patient,
+   son total et les paiements cumulés. Calcule le reste d’une facture validée.
+
+2. Paiement.java
+   Représente une ligne de l’historique. Elle contient la référence, le
+   montant, le mode, la date et l’identifiant de l’auteur authentifié.
+
+3. SituationFinanciereDTO.java
+   Transporte les totaux du patient et le nombre de factures validées
+   payées ou impayées. Ces chiffres sont calculés à partir de la base.
+
+4. GestionFacturation.java
+   Définit les opérations de création, validation, annulation, encaissement,
+   liste paginée, détail, historique, situation patient et recettes par période.
+   Réutilise le contrat de préparation FactureService.
+
+5. FacturationRepository.java
+   Définit les accès aux données nécessaires au service, y compris les
+   lectures verrouillées pour les opérations concurrentes.
+
+6. FacturationJdbc.java
+   Implémente JDBC avec des requêtes paramétrées. Copie les prix et libellés
+   de la consultation dans les lignes de facture. Relit les paiements et
+   calcule les agrégats. Limite la liste à 50 résultats ordonnés par page.
+
+7. GestionFacturationJdbc.java
+   Contrôle les privilèges à chaque opération. Réutilise le gestionnaire de
+   transactions. Crée un brouillon pour une consultation validée et valide
+   seulement les brouillons ayant un total positif. Refuse la double
+   facturation active, les paiements excessifs et l’annulation après paiement.
+   Verrouille la facture le temps de vérifier son solde et d’encaisser.
+   Une répétition identique avec la même référence retrouve le paiement
+   existant. Les recettes globales sont réservées au médecin.
+
+8. facturation.sql
+   Ajoute la table de lignes figées avec ses contraintes. Le script est
+   idempotent. Il s’applique dans dentalsoft_db après le schéma principal.
+
+9. FacturationDialog.java
+   Ajoute l’écran Swing pour créer, valider, annuler et encaisser. Affiche
+   les lignes, l’historique et la situation du patient. Filtre par identifiant
+   patient ou impayés et déplace les appels JDBC hors du thread graphique.
+
+10. ApplicationContext.java
+    Enregistre le service avec la connexion, le gestionnaire de transactions
+    et la session actuellement utilisée par le service d’authentification.
+
+11. MainWorkspaceFrame.java
+    Ouvre Facturation depuis l’espace de travail des comptes habilités.
+
+12. version03.txt
+    Décrit les changements, la mise en route et les résultats des vérifications.
+
+Mise en route
+1. Vérifier que la base DentalSoft dispose du schema.sql et du seed.sql
+   de l’équipe. Appliquer ensuite src/main/resources/facturation.sql une fois
+   via MySQL ou phpMyAdmin en sélectionnant dentalsoft_db.
+2. Dans IntelliJ, utiliser le JDK 25 et compiler avec Maven.
+3. Avec un compte secrétaire ou médecin doté des droits de facturation,
+   ouvrir Facturation. Cliquer sur Nouvelle facture et saisir l’identifiant
+   d’une consultation fictive validée qui contient des interventions.
+4. Valider la facture, encaisser 300 MAD puis 550 MAD pour un total de 850 MAD,
+   puis vérifier le détail, l’historique et la situation du patient.
+
+Vérifications et limites
+- Maven test réussi sous JDK 25. Le projet ne contient pas de tests Maven.
+- Scénario JDBC exécuté sur MariaDB isolée avec le schéma et le seed du dépôt.
+  Vérifiés : 850 MAD, reste de 550 MAD après 300 MAD depuis une autre connexion,
+  solde à zéro après 550 MAD, prix figés, filtre des impayées, unicité de la
+  facture active, référence idempotente, excédent refusé, annulation et
+  refacturation, refus administrateur et hors session, recettes sur une
+  période et refus de l’un de deux encaissements concurrents excessifs.
+- L’écran Swing compile. Le parcours de connexion et les clics n’ont pas
+  été joués en interface pendant cette vérification.
+- Il reste l’intégration de l’impression des factures et reçus avec le
+  moteur M5 (BF-35) et le choix de la consultation via le module M4.
+  L’écran actuel accepte l’identifiant de la consultation validée.
