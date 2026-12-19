@@ -11,5 +11,6 @@ public interface ConsultationRepo {
     Optional<Long> findPatientIdByDossierId(Long idDossier);
     List<Consultation> findAll();
     List<Consultation> findValidated();
+    List<Consultation> findValidatedByPatientId(long patientId);
     boolean validateById(Long id);
 }

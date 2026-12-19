@@ -9,7 +9,7 @@ import ma.dentalsoft.domain.ordonnances.Prescription;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.repository.api.medicaments.MedicamentRepo;
 import ma.dentalsoft.repository.api.ordonnances.OrdonnanceRepo;
-import ma.dentalsoft.service.clinical.impl.ValidatedConsultationLookup;
+import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
 import ma.dentalsoft.service.ordonnances.impl.OrdonnanceServiceImpl;
 import ma.dentalsoft.service.shared.ServiceException;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
@@ -46,7 +46,7 @@ class OrdonnanceServiceValidationTest {
                     case "isClosed" -> false;
                     default -> null;
                 });
-        service = new OrdonnanceServiceImpl(ordonnances, medicaments, id -> id != null && id == 12L,
+        service = new OrdonnanceServiceImpl(ordonnances, medicaments, new Lookup(),
                 new JdbcTransactionManager(connection));
     }
 
@@ -78,6 +78,25 @@ class OrdonnanceServiceValidationTest {
         assertThrows(ServiceException.class, () -> service.addPrescription(2L, 7L, 1, "daily", 1));
         assertThrows(ServiceException.class, () -> service.removePrescription(2L, 1L));
         assertThrows(ServiceException.class, () -> service.emit(2L));
+    }
+
+    @Test void createDraftRequiresValidatedConsultationBelongingToSelectedPatient() {
+        assertThrows(ServiceException.class, () -> service.createDraftForPatient(99L, 12L));
+        assertEquals(0, ordonnances.insertCount);
+        service.createDraftForPatient(10L, 12L);
+        assertEquals(1, ordonnances.insertCount);
+    }
+
+    private static final class Lookup implements ConsultationLookup {
+        public boolean exists(Long id) { return id != null && id == 12L; }
+        public List<ma.dentalsoft.dto.clinical.ConsultationDTO> findValidatedForPatient(Long patientId) {
+            return patientId != null && patientId == 10L ? List.of(
+                    new ma.dentalsoft.dto.clinical.ConsultationDTO(12L, 100L, 4L, null,
+                            LocalDateTime.now(), "", "VALIDEE")) : List.of();
+        }
+        public boolean belongsToPatientAndIsValidated(Long consultationId, Long patientId) {
+            return Long.valueOf(12L).equals(consultationId) && Long.valueOf(10L).equals(patientId);
+        }
     }
 
     private static final class FakeOrdonnanceRepo implements OrdonnanceRepo {

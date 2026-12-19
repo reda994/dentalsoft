@@ -12,4 +12,5 @@ public interface ConsultationService {
     Optional<ConsultationDTO> findById(Long id);
     List<ConsultationDTO> findAll();
     List<ConsultationDTO> findValidated();
+    List<ConsultationDTO> findValidatedByPatientId(Long patientId);
 }

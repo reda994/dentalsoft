@@ -34,6 +34,7 @@ public final class PatientServiceImpl implements PatientService, PatientRegistra
     }
     @Override public PatientDetailsDto findById(long id) { require("PATIENT_READ"); Patient p=patients.findById(id); if(p==null) throw new ServiceException("Patient introuvable"); return details(p); }
     @Override public Patient findNonArchivedById(long id) { require("PATIENT_READ"); Patient p=patients.findByIdAndNotArchived(id); if(p==null) throw new ServiceException("Patient introuvable ou archivé"); return p; }
+    @Override public long dossierIdForPatient(long id) { require("PATIENT_READ"); if(patients.findByIdAndNotArchived(id)==null) throw new ServiceException("Patient introuvable ou archivé"); var dossier=dossiers.findByPatientId(id); if(dossier==null) throw new ServiceException("Dossier médical introuvable"); return dossier.id(); }
     @Override public PatientPageDto search(String query,boolean includeArchived,int page,int pageSize,PatientSortField sort,SortDirection direction) {
         require("PATIENT_READ"); if(page<0) throw new ServiceException("Le numéro de page doit être positif ou nul"); if(pageSize<1||pageSize>200) throw new ServiceException("La taille de page doit être comprise entre 1 et 200");
         long total=patients.count(query,includeArchived); long offset=Math.multiplyExact((long)page,pageSize); if(offset>Integer.MAX_VALUE) throw new ServiceException("Page demandée trop grande");

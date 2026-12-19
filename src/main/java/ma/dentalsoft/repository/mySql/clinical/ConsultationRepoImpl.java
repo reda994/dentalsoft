@@ -91,6 +91,14 @@ public class ConsultationRepoImpl implements ConsultationRepo {
     }
 
     @Override
+    public List<Consultation> findValidatedByPatientId(long patientId) {
+        return find("SELECT c." + COLUMNS.replace(", ", ", c.") + " FROM consultations c "
+                + "JOIN dossiers_medicaux d ON d.id_dossier = c.id_dossier "
+                + "WHERE d.id_patient = ? AND c.statut = 'VALIDEE' "
+                + "ORDER BY c.date_consultation DESC, c.id_consultation DESC", patientId);
+    }
+
+    @Override
     public boolean validateById(Long id) {
         if (id == null) return false;
         String sql = "UPDATE consultations SET statut = 'VALIDEE' WHERE id_consultation = ? AND statut = 'BROUILLON'";

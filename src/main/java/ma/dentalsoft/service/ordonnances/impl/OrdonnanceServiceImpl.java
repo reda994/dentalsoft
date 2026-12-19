@@ -7,6 +7,7 @@ import ma.dentalsoft.domain.ordonnances.Ordonnance;
 import ma.dentalsoft.domain.ordonnances.OrdonnanceStatut;
 import ma.dentalsoft.domain.ordonnances.Prescription;
 import ma.dentalsoft.domain.printing.PrintDocument;
+import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.repository.api.medicaments.MedicamentRepo;
 import ma.dentalsoft.repository.api.ordonnances.OrdonnanceRepo;
 import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
@@ -50,6 +51,12 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     }
 
     @Override
+    public List<ConsultationDTO> findValidatedConsultationsForPatient(Long patientId) {
+        requireDoctor();
+        return consultationLookup.findValidatedForPatient(patientId);
+    }
+
+    @Override
     public List<Prescription> findPrescriptions(Long ordonnanceId) {
         requireDoctor();
         requireOrdonnance(ordonnanceId);
@@ -62,6 +69,14 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
         if (!consultationLookup.exists(consultationId)) {
             throw new ServiceException("La consultation indiquée est introuvable");
         }
+        return ordonnanceRepo.createDraft(consultationId);
+    }
+
+    @Override
+    public Ordonnance createDraftForPatient(Long patientId, Long consultationId) {
+        requireDoctor();
+        if (!consultationLookup.belongsToPatientAndIsValidated(consultationId, patientId))
+            throw new ServiceException("La consultation sélectionnée n'appartient pas au patient ou n'est pas validée");
         return ordonnanceRepo.createDraft(consultationId);
     }
 

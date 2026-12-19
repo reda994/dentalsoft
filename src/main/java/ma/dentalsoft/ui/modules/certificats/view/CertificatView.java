@@ -6,6 +6,8 @@ import ma.dentalsoft.domain.printing.PrintDocument;
 import ma.dentalsoft.ui.modules.certificats.controller.api.CertificatController;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.printing.HtmlPrintEngine;
+import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
+import ma.dentalsoft.ui.view.patient.PatientConsultationPicker;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -23,7 +25,7 @@ import java.util.List;
 public class CertificatView extends JPanel {
     private final CertificatController controller;
     private final HtmlPrintEngine printEngine = new HtmlPrintEngine();
-    private final JTextField consultationIdField = new JTextField(8);
+    private final PatientConsultationPicker patientConsultationPicker;
     private final JTextField dateDebutField = new JTextField(10);
     private final JTextField dateFinField = new JTextField(10);
     private final JTextField motifField = new JTextField(36);
@@ -43,8 +45,9 @@ public class CertificatView extends JPanel {
     private Long selectedId;
     private CertificatStatut selectedStatut;
 
-    public CertificatView(CertificatController controller) {
+    public CertificatView(CertificatController controller, PatientController patients) {
         this.controller = controller;
+        this.patientConsultationPicker = new PatientConsultationPicker(patients, controller::findValidatedConsultationsForPatient);
         setLayout(new BorderLayout(14, 14));
         setBackground(Theme.BACKGROUND);
         setBorder(new EmptyBorder(18, 18, 18, 18));
@@ -71,7 +74,10 @@ public class CertificatView extends JPanel {
         GridBagConstraints c = new GridBagConstraints();
         c.insets = new Insets(5, 7, 5, 7);
         c.fill = GridBagConstraints.HORIZONTAL;
-        addField(panel, c, 0, "ID consultation :", consultationIdField);
+        c.gridx = 0; c.gridy = 0; c.weightx = 0;
+        panel.add(new JLabel("Patient et consultation :"), c);
+        c.gridx = 1; c.weightx = 1;
+        panel.add(patientConsultationPicker, c);
         addField(panel, c, 1, "Date début (jj/MM/aaaa) :", dateDebutField);
         addField(panel, c, 2, "Date fin (jj/MM/aaaa) :", dateFinField);
         addField(panel, c, 3, "Motif :", motifField);
@@ -153,18 +159,17 @@ public class CertificatView extends JPanel {
         Certificat certificat = certificats.stream().filter(value -> value.id().equals(selectedId)).findFirst().orElse(null);
         if (certificat == null) return;
         selectedStatut = certificat.statut();
-        consultationIdField.setText(String.valueOf(certificat.consultationId()));
         dateDebutField.setText(dateFormatter.format(certificat.dateDebut()));
         dateFinField.setText(dateFormatter.format(certificat.dateFin()));
         motifField.setText(certificat.motif() == null ? "" : certificat.motif());
-        consultationIdField.setEnabled(false);
+        patientConsultationPicker.setEnabled(false);
         updateActions();
     }
 
     private void createDraft() {
-        Long consultationId;
-        try { consultationId = Long.parseLong(consultationIdField.getText().trim()); }
-        catch (NumberFormatException e) { showError("Saisissez un identifiant de consultation valide"); return; }
+        Long patientId = patientConsultationPicker.selectedPatientId();
+        Long consultationId = patientConsultationPicker.selectedConsultationId();
+        if (patientId == null || consultationId == null) { showError("Sélectionnez un patient et une consultation validée."); return; }
         LocalDate start;
         LocalDate end;
         try { start = parseDate(dateDebutField.getText()); end = parseDate(dateFinField.getText()); }
@@ -172,7 +177,7 @@ public class CertificatView extends JPanel {
         setBusy(true);
         new SwingWorker<Certificat, Void>() {
             @Override protected Certificat doInBackground() {
-                return controller.createDraft(consultationId, start, end, motifField.getText());
+                return controller.createDraftForPatient(patientId, consultationId, start, end, motifField.getText());
             }
             @Override protected void done() {
                 setBusy(false);
@@ -235,8 +240,7 @@ public class CertificatView extends JPanel {
         selectedId = null;
         selectedStatut = null;
         table.clearSelection();
-        consultationIdField.setEnabled(true);
-        consultationIdField.setText("");
+        patientConsultationPicker.setEnabled(true);
         dateDebutField.setText("");
         dateFinField.setText("");
         motifField.setText("");
@@ -250,7 +254,7 @@ public class CertificatView extends JPanel {
         updateButton.setEnabled(draft);
         emitButton.setEnabled(draft);
         printButton.setEnabled(issued);
-        consultationIdField.setEnabled(selectedId == null);
+        patientConsultationPicker.setEnabled(selectedId == null);
     }
 
     private void setBusy(boolean busy) {

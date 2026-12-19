@@ -13,6 +13,8 @@ import ma.dentalsoft.repository.jdbc.JdbcUtil;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
 import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
+import ma.dentalsoft.dto.patient.request.PatientSortField;
+import ma.dentalsoft.dto.patient.request.SortDirection;
 import ma.dentalsoft.ui.modules.patient.view.PatientManagementPanel;
 import ma.dentalsoft.ui.modules.agenda.controller.api.AgendaController;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
@@ -122,7 +124,7 @@ public class MainWorkspaceFrame extends JFrame {
             JButton facturation = Theme.secondaryButton("Facturation");
             facturation.addActionListener(e -> {
                 var service = ApplicationContext.getInstance().getBean(GestionFacturation.class);
-                new FacturationDialog(this, service, principal.privileges().contains("BILLING_WRITE")).setVisible(true);
+                new FacturationDialog(this, service, principal.privileges().contains("BILLING_WRITE"), patientController).setVisible(true);
             });
             rightPanel.add(facturation);
         }
@@ -465,7 +467,10 @@ public class MainWorkspaceFrame extends JFrame {
     private void editAppointment(long id) {
         if(!isSecretary())return;
         JComboBox<String> patients=new JComboBox<>(); JComboBox<String> doctors=new JComboBox<>();
-        try(PreparedStatement ps=connection.prepareStatement("SELECT p.id_patient,p.prenom,p.nom FROM patients p JOIN dossiers_medicaux d ON d.id_patient=p.id_patient WHERE p.archive=FALSE ORDER BY p.nom,p.prenom");ResultSet rs=ps.executeQuery()){while(rs.next())patients.addItem(rs.getLong(1)+" — "+rs.getString(2)+" "+rs.getString(3));}catch(SQLException ex){showError("Chargement des patients impossible",ex);return;}
+        try {
+            var patientPage = patientController.search("", false, 0, 200, PatientSortField.NOM, SortDirection.ASC);
+            for (var patient : patientPage.elements()) patients.addItem(patient.id() + " — " + patient.prenom() + " " + patient.nom());
+        } catch (RuntimeException ex) { showError("Chargement des patients impossible", ex); return; }
         loadDoctors(doctors);
         if (patients.getItemCount() == 0) {
             Alert.error(this, "Aucun patient actif avec dossier médical n'est disponible.");
@@ -538,8 +543,8 @@ public class MainWorkspaceFrame extends JFrame {
         }
     }
 
-    private long findPatientDossier(long patient)throws SQLException{
-        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_dossier FROM dossiers_medicaux d JOIN patients p ON p.id_patient=d.id_patient WHERE p.id_patient=? AND p.archive=FALSE",false,patient);ResultSet rs=ps.executeQuery()){return rs.next()?rs.getLong(1):0;}
+    private long findPatientDossier(long patient){
+        return patientController.dossierIdForPatient(patient);
     }
 
     private void validateDoctor(long doctor)throws SQLException{

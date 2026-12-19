@@ -16,6 +16,7 @@ public interface PatientController {
     PatientPageDto search(String query, boolean includeArchived, int page, int pageSize, PatientSortField sort, SortDirection direction);
     PatientDetailsDto create(PatientCreateRequest request);
     PatientDetailsDto findById(long patientId);
+    long dossierIdForPatient(long patientId);
     PatientDetailsDto update(long patientId, PatientUpdateRequest request);
     void archive(long patientId);
     void unarchive(long patientId);

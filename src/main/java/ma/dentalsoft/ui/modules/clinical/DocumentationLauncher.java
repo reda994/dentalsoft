@@ -12,6 +12,7 @@ import ma.dentalsoft.service.clinical.ClinicalModule;
 import ma.dentalsoft.service.medicaments.impl.MedicamentServiceImpl;
 import ma.dentalsoft.service.ordonnances.impl.OrdonnanceServiceImpl;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
+import ma.dentalsoft.service.patient.api.PatientService;
 import ma.dentalsoft.ui.modules.certificats.controller.impl.CertificatControllerImpl;
 import ma.dentalsoft.ui.modules.certificats.view.CertificatView;
 import ma.dentalsoft.ui.modules.medicaments.controller.impl.MedicamentControllerImpl;
@@ -45,7 +46,8 @@ public final class DocumentationLauncher {
                     throw new IllegalStateException("La connexion partagée à MySQL n'est pas disponible");
 
                 JdbcTransactionManager transactions = context.getBean(JdbcTransactionManager.class);
-                ClinicalModule clinical = new ClinicalModule(connection, transactions);
+                ClinicalModule clinical = new ClinicalModule(connection, transactions,
+                        context.getBean(PatientService.class));
                 var medicaments = new MedicamentServiceImpl(new MedicamentRepoImpl(connection));
                 var ordonnances = new OrdonnanceServiceImpl(new OrdonnanceRepoImpl(connection),
                         new MedicamentRepoImpl(connection), clinical.consultationLookup(), transactions);
@@ -54,8 +56,9 @@ public final class DocumentationLauncher {
 
                 JTabbedPane tabs = new JTabbedPane();
                 tabs.addTab("Médicaments", new MedicamentView(new MedicamentControllerImpl(medicaments)));
-                tabs.addTab("Ordonnances", new OrdonnanceView(new OrdonnanceControllerImpl(ordonnances)));
-                tabs.addTab("Certificats", new CertificatView(new CertificatControllerImpl(certificats)));
+                var patients = context.getBean(ma.dentalsoft.ui.modules.patient.controller.api.PatientController.class);
+                tabs.addTab("Ordonnances", new OrdonnanceView(new OrdonnanceControllerImpl(ordonnances), patients));
+                tabs.addTab("Certificats", new CertificatView(new CertificatControllerImpl(certificats), patients));
                 JFrame frame = new JFrame("DentalSoft — Documents médicaux");
                 frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
                 frame.setContentPane(tabs);

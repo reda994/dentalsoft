@@ -7,6 +7,7 @@ import ma.dentalsoft.domain.enums.RoleType;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.repository.api.certificats.CertificatRepo;
 import ma.dentalsoft.service.certificats.impl.CertificatServiceImpl;
+import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
 import ma.dentalsoft.service.shared.ServiceException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +26,16 @@ class CertificatServiceValidationTest {
     @BeforeEach void setUp() {
         SessionManager.setSession(new UserPrincipal(4L, "Docteur", "d@x.test", "doc", RoleType.MEDECIN,
                 null, List.of("CLINICAL_WRITE"), null, LocalDateTime.now(), List.of(RoleType.MEDECIN)));
-        service = new CertificatServiceImpl(repo, id -> id != null && id == 12L);
+        service = new CertificatServiceImpl(repo, new ConsultationLookup() {
+            public boolean exists(Long id) { return id != null && id == 12L; }
+            public List<ma.dentalsoft.dto.clinical.ConsultationDTO> findValidatedForPatient(Long patientId) {
+                return Long.valueOf(10L).equals(patientId) ? List.of(new ma.dentalsoft.dto.clinical.ConsultationDTO(
+                        12L, 100L, 4L, null, LocalDateTime.now(), "", "VALIDEE")) : List.of();
+            }
+            public boolean belongsToPatientAndIsValidated(Long consultationId, Long patientId) {
+                return Long.valueOf(12L).equals(consultationId) && Long.valueOf(10L).equals(patientId);
+            }
+        });
     }
     @AfterEach void clear() { SessionManager.clear(); }
 
@@ -44,6 +54,13 @@ class CertificatServiceValidationTest {
         assertTrue(service.preparePrint(3L).html().contains("1 jour(s)"));
         repo.value = certificate(start, start.plusDays(2));
         assertTrue(service.preparePrint(3L).html().contains("3 jour(s)"));
+    }
+
+    @Test void certificateCreationRejectsConsultationOfAnotherPatient() {
+        LocalDate day = LocalDate.of(2026, 12, 19);
+        assertThrows(ServiceException.class, () -> service.createDraftForPatient(99L, 12L, day, day, "Repos"));
+        assertEquals(null, repo.value);
+        assertNotNull(service.createDraftForPatient(10L, 12L, day, day, "Repos"));
     }
 
     private Certificat certificate(LocalDate start, LocalDate end) {

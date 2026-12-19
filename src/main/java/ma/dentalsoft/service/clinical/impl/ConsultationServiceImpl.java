@@ -101,6 +101,15 @@ public class ConsultationServiceImpl implements ConsultationService {
         return consultationRepo.findValidated().stream().map(ConsultationServiceImpl::toDto).toList();
     }
 
+    @Override
+    public List<ConsultationDTO> findValidatedByPatientId(Long patientId) {
+        ClinicalAccess.require("CLINICAL_READ");
+        if (patientId == null || patientId <= 0) throw new ServiceException("Patient invalide");
+        patientService.findNonArchivedById(patientId);
+        return consultationRepo.findValidatedByPatientId(patientId).stream()
+                .map(ConsultationServiceImpl::toDto).toList();
+    }
+
     private static void requireEditableBy(Consultation consultation, Long doctorId) {
         if (!"BROUILLON".equals(consultation.getStatut()))
             throw new ServiceException("Une consultation validée ne peut plus être modifiée");

@@ -5,6 +5,7 @@ import ma.dentalsoft.dto.patient.response.*;
 public interface PatientService {
     PatientDetailsDto findById(long id);
     Patient findNonArchivedById(long id);
+    long dossierIdForPatient(long id);
     PatientPageDto search(String query, boolean includeArchived, int page, int pageSize, PatientSortField sort, SortDirection direction);
     PatientDetailsDto update(long id, PatientUpdateRequest request);
     void archive(long id);
