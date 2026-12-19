@@ -40,7 +40,7 @@ public final class PasswordChangeDialog extends JDialog {
         title.setFont(Theme.titleFont());
         title.setForeground(Theme.PRIMARY);
 
-        JLabel subtitle = new JLabel("<html>Définissez un nouveau mot de passe robuste (min. 6 caractères).</html>");
+        JLabel subtitle = new JLabel("<html>Au moins 8 caractères, avec majuscule, minuscule, chiffre et caractère spécial.</html>");
         subtitle.setFont(Theme.subtitleFont());
         subtitle.setForeground(Theme.TEXT_MUTED);
 

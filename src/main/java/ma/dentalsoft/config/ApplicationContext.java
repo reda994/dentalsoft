@@ -25,6 +25,8 @@ import ma.dentalsoft.service.security.authentication.api.LoginFormValidator;
 import ma.dentalsoft.service.security.authentication.api.PasswordEncoder;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
+import ma.dentalsoft.ui.modules.administration.controller.api.AdministrationController;
+import ma.dentalsoft.ui.modules.administration.controller.impl.AdministrationControllerImpl;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -85,6 +87,11 @@ public class ApplicationContext {
             UserAdministrationService userAdministration = new UserAdministrationServiceImpl(
                     userRepo, roleRepo, encoder, txManager, authorization);
             beans.put(UserAdministrationService.class, userAdministration);
+            beans.put(AdministrationController.class, new AdministrationControllerImpl(
+                    userAdministration, (RoleAdministrationService) beans.get(RoleAdministrationService.class),
+                    (CabinetService) beans.get(CabinetService.class),
+                    (ChargeService) beans.get(ChargeService.class),
+                    (FinancialReportService) beans.get(FinancialReportService.class)));
 
             var authServiceClass = Class.forName(required(props, "service.authService"));
             AuthService authService = (AuthService) authServiceClass

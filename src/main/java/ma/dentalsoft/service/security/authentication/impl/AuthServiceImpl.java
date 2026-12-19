@@ -15,6 +15,8 @@ import ma.dentalsoft.repository.api.security.UserRepo;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
 import ma.dentalsoft.service.security.authentication.api.LoginFormValidator;
 import ma.dentalsoft.service.security.authentication.api.PasswordEncoder;
+import ma.dentalsoft.service.security.authentication.api.PasswordPolicy;
+import ma.dentalsoft.service.security.authorization.RolePrivilegePolicy;
 import ma.dentalsoft.service.shared.exception.ServiceException;
 import ma.dentalsoft.shared.consoleLog.ConsoleLogger;
 
@@ -90,7 +92,8 @@ public class AuthServiceImpl implements AuthService {
             List<String> rolePrivileges = roleDao.getPrivileges(assignedRole.getId());
             if (rolePrivileges != null) privilegeSet.addAll(rolePrivileges);
         }
-        List<String> privileges = List.copyOf(privilegeSet);
+        List<String> privileges = RolePrivilegePolicy.effectivePrivileges(
+                assignedRoles.stream().map(Role::getType).toList(), privilegeSet);
         if (!privileges.contains("AUTH_SESSION_MANAGE"))
             return AuthResult.failure("Login ou mot de passe incorrect");
 
@@ -137,20 +140,33 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override public UserProfileDto updateCurrentProfile(UserProfileUpdateRequest request) {
-        if (request == null || request.nom() == null || request.nom().isBlank()) {
-            throw new ServiceException("Le nom est obligatoire");
+        if (request == null || request.nom() == null || request.nom().isBlank()
+                || request.prenom() == null || request.prenom().isBlank()) {
+            throw new ServiceException("Le nom et le prénom sont obligatoires");
         }
         if (request.email() == null || request.email().isBlank()) throw new ServiceException("L'adresse email est obligatoire");
-        if (!request.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+        String email = request.email().trim();
+        if (request.nom().trim().length() > 100 || request.prenom().trim().length() > 100)
+            throw new ServiceException("Le nom et le prénom ne peuvent pas dépasser 100 caractères");
+        if (email.length() > 190 || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
             throw new ServiceException("Adresse email invalide");
         }
+        if (request.adresse() != null && request.adresse().trim().length() > 255)
+            throw new ServiceException("L'adresse ne peut pas dépasser 255 caractères");
+        if (request.telephone() != null && request.telephone().trim().length() > 30)
+            throw new ServiceException("Le téléphone ne peut pas dépasser 30 caractères");
+        if (request.cin() != null && request.cin().trim().length() > 30)
+            throw new ServiceException("Le CIN ne peut pas dépasser 30 caractères");
         if (request.dateNaissance() != null && request.dateNaissance().isAfter(java.time.LocalDate.now()))
             throw new ServiceException("La date de naissance ne peut pas être dans le futur");
+        if (request.avatar() != null && request.avatar().trim().length() > 500)
+            throw new ServiceException("Le chemin de l'avatar ne peut pas dépasser 500 caractères");
         var user = requireCurrentUser();
         user.setNom(request.nom().trim()); user.setPrenom(clean(request.prenom()));
         user.setEmail(clean(request.email())); user.setAdresse(clean(request.adresse()));
         user.setCin(clean(request.cin())); user.setTel(clean(request.telephone()));
         user.setSexe(request.sexe()); user.setDateNaissance(request.dateNaissance());
+        user.setAvatar(clean(request.avatar()));
         if (!userDao.update(user)) throw new ServiceException("Le profil n'a pas été modifié");
         currentPrincipal = new UserPrincipal(user.getId(), user.getNom(), user.getEmail(),
                 user.getLogin(), currentPrincipal.role(), user.getSexe(), currentPrincipal.privileges(),
@@ -165,9 +181,8 @@ public class AuthServiceImpl implements AuthService {
         if (!passwordEncoder.matches(request.oldPassword(), user.getMotDePasse())) {
             throw new ServiceException("L'ancien mot de passe est incorrect");
         }
-        if (request.newPassword() == null || request.newPassword().length() < 8) {
-            throw new ServiceException("Le nouveau mot de passe doit contenir au moins 8 caractères");
-        }
+        String passwordError = PasswordPolicy.validationError(request.newPassword());
+        if (passwordError != null) throw new ServiceException(passwordError);
         if (!request.newPassword().equals(request.newPasswordConfirmation())) {
             throw new ServiceException("La confirmation du nouveau mot de passe est différente");
         }
@@ -218,8 +233,6 @@ public class AuthServiceImpl implements AuthService {
             put(details, "Fonction", staff.getFonction());
             put(details, "Date de recrutement", staff.getDateRecrutement());
             put(details, "Solde de congé", staff.getSoldeConge());
-            put(details, "Salaire", staff.getSalaire() == null ? null : staff.getSalaire() + " DH");
-            put(details, "Prime", staff.getPrime() == null ? null : staff.getPrime() + " DH");
             put(details, "Compte staff actif", staff.getActif());
         }
         if (user instanceof Medecin medecin) {

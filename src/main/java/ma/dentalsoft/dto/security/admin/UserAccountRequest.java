@@ -1,5 +1,6 @@
 package ma.dentalsoft.dto.security.admin;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Set;
 import ma.dentalsoft.domain.enums.RoleType;
@@ -11,4 +12,4 @@ public record UserAccountRequest(Long id, String nom, String prenom, String emai
         String specialite, String numeroOrdre, String grade, String poste,
         String niveauEtude, String langues, String niveauAcces,
         String perimetreAdministration, LocalDate dateRecrutement,
-        LocalDate dateNomination, Double salaire, Double prime, Integer soldeConge) {}
+        LocalDate dateNomination, BigDecimal salaire, BigDecimal prime, Integer soldeConge) {}

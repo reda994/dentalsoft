@@ -3,9 +3,11 @@ package ma.dentalsoft.service.security.authorization.impl;
 import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.service.security.authorization.api.AuthorizationService;
+import ma.dentalsoft.service.security.authorization.RolePrivilegePolicy;
 import ma.dentalsoft.service.shared.exception.ServiceException;
 import ma.dentalsoft.repository.api.security.UserRepo;
 import ma.dentalsoft.repository.api.security.RoleRepo;
+import java.util.LinkedHashSet;
 
 public final class AuthorizationServiceImpl implements AuthorizationService {
     private final UserRepo users;
@@ -32,7 +34,10 @@ public final class AuthorizationServiceImpl implements AuthorizationService {
         if(principal==null||code==null||code.isBlank())return false;
         var user=users.findById(principal.id());
         if(user==null||!Boolean.TRUE.equals(user.getActif())){SessionManager.clear();return false;}
-        return roles.findRolesByUtilisateurId(principal.id()).stream()
-                .anyMatch(role->roles.getPrivileges(role.getId()).contains(code));
+        var assignedRoles = roles.findRolesByUtilisateurId(principal.id());
+        var assignedPrivileges = new LinkedHashSet<String>();
+        for (var role : assignedRoles) assignedPrivileges.addAll(roles.getPrivileges(role.getId()));
+        return RolePrivilegePolicy.effectivePrivileges(
+                assignedRoles.stream().map(role -> role.getType()).toList(), assignedPrivileges).contains(code);
     }
 }

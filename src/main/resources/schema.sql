@@ -363,7 +363,8 @@ CREATE TABLE IF NOT EXISTS paiements (
     CONSTRAINT fk_paiements_facture FOREIGN KEY (id_facture)
         REFERENCES factures (id_facture) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_paiements_auteur FOREIGN KEY (id_auteur)
-        REFERENCES utilisateurs (id_utilisateur) ON DELETE RESTRICT ON UPDATE RESTRICT
+        REFERENCES utilisateurs (id_utilisateur) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    KEY idx_paiements_date (date_paiement)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS charges (
@@ -379,5 +380,6 @@ CREATE TABLE IF NOT EXISTS charges (
         REFERENCES cabinet_medical (id_cabinet) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_charges_auteur FOREIGN KEY (id_auteur)
         REFERENCES utilisateurs (id_utilisateur) ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT chk_charges_montant CHECK (montant > 0)
+    CONSTRAINT chk_charges_montant CHECK (montant > 0),
+    KEY idx_charges_date (date_charge)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

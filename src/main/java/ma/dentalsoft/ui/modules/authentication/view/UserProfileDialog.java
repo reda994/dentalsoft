@@ -25,6 +25,7 @@ public final class UserProfileDialog extends JDialog {
     private final JTextField cinField = new JTextField();
     private final JTextField adresseField = new JTextField();
     private final JTextField dateNaissanceField = new JTextField();
+    private final JTextField avatarField = new JTextField();
     private final JComboBox<Sexe> sexeCombo = new JComboBox<>(Sexe.values());
     private final JButton saveButton = Theme.primaryButton("Enregistrer les modifications");
 
@@ -141,6 +142,7 @@ public final class UserProfileDialog extends JDialog {
         addFormField(card, "CIN :", cinField);
         addFormField(card, "Date de naissance (AAAA-MM-JJ) :", dateNaissanceField);
         addFormField(card, "Adresse de résidence :", adresseField);
+        addFormField(card, "Avatar (chemin ou URL) :", avatarField);
 
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
@@ -243,6 +245,7 @@ public final class UserProfileDialog extends JDialog {
         cinField.setText(profile.cin() != null ? profile.cin() : "");
         adresseField.setText(profile.adresse() != null ? profile.adresse() : "");
         dateNaissanceField.setText(profile.dateNaissance() != null ? profile.dateNaissance().toString() : "");
+        avatarField.setText(profile.avatar() != null ? profile.avatar() : "");
         if (profile.sexe() != null) sexeCombo.setSelectedItem(profile.sexe());
     }
 
@@ -263,7 +266,8 @@ public final class UserProfileDialog extends JDialog {
                 cinField.getText().trim(),
                 telField.getText().trim(),
                 (Sexe) sexeCombo.getSelectedItem(),
-                birthDate
+                birthDate,
+                avatarField.getText().trim()
         );
         saveButton.setEnabled(false);
         new SwingWorker<UserProfileDto, Void>() {

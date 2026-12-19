@@ -5,5 +5,5 @@ import ma.dentalsoft.service.finance.api.FinancialReportService;import ma.dental
 public final class FinancialReportServiceImpl implements FinancialReportService {
     private final FinancialReportRepo repo;private final AuthorizationService authorization;
     public FinancialReportServiceImpl(FinancialReportRepo r,AuthorizationService a){repo=r;authorization=a;}
-    @Override public FinancialPeriodDto forPeriod(LocalDateTime from,LocalDateTime to){authorization.requirePrivilege("BILLING_READ");if(from==null||to==null||!to.isAfter(from))throw new ServiceException("Période invalide");BigDecimal paid=repo.payments(from,to),charges=repo.expenses(from,to);return new FinancialPeriodDto(from,to,paid,charges,paid.subtract(charges));}
+    @Override public FinancialPeriodDto forPeriod(LocalDateTime from,LocalDateTime to){authorization.requirePrivilege("FINANCIAL_REPORT_READ");if(from==null||to==null||!to.isAfter(from))throw new ServiceException("Période invalide");BigDecimal paid=repo.payments(from,to),charges=repo.expenses(from,to);return new FinancialPeriodDto(from,to,paid,charges,paid.subtract(charges));}
 }

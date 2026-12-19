@@ -91,9 +91,10 @@ public class UserRepoImpl implements UserRepo {
         syncSpecialization(utilisateur);
     }
 
+
     @Override public java.util.Map<String,String> findProfessionalFields(Long userId) {
-        var sql="SELECT s.fonction,s.matricule,m.specialite,m.numero_ordre,m.grade AS grade_medecin,sec.poste AS poste_secretaire,sec.niveau_etude,sec.langues,a.niveau_acces,a.perimetre_administration FROM utilisateurs u LEFT JOIN staff s ON s.id_utilisateur=u.id_utilisateur LEFT JOIN medecins m ON m.id_utilisateur=u.id_utilisateur LEFT JOIN secretaires sec ON sec.id_utilisateur=u.id_utilisateur LEFT JOIN administrateurs a ON a.id_utilisateur=u.id_utilisateur WHERE u.id_utilisateur=?";
-        try(var statement=connection.prepareStatement(sql)){statement.setLong(1,userId);try(var rows=statement.executeQuery()){if(!rows.next())return java.util.Map.of();var fields=new java.util.LinkedHashMap<String,String>();for(String column:List.of("fonction","matricule","specialite","numero_ordre","grade_medecin","poste_secretaire","niveau_etude","langues","niveau_acces","perimetre_administration")){String value=rows.getString(column);if(value!=null)fields.put(column,value);}return java.util.Map.copyOf(fields);}}
+        var sql="SELECT s.fonction,s.matricule,s.date_recrutement,s.salaire,s.prime,s.solde_conge,m.specialite,m.numero_ordre,m.grade AS grade_medecin,sec.poste AS poste_secretaire,sec.niveau_etude,sec.langues,a.niveau_acces,a.perimetre_administration,a.date_nomination FROM utilisateurs u LEFT JOIN staff s ON s.id_utilisateur=u.id_utilisateur LEFT JOIN medecins m ON m.id_utilisateur=u.id_utilisateur LEFT JOIN secretaires sec ON sec.id_utilisateur=u.id_utilisateur LEFT JOIN administrateurs a ON a.id_utilisateur=u.id_utilisateur WHERE u.id_utilisateur=?";
+        try(var statement=connection.prepareStatement(sql)){statement.setLong(1,userId);try(var rows=statement.executeQuery()){if(!rows.next())return java.util.Map.of();var fields=new java.util.LinkedHashMap<String,String>();for(String column:List.of("fonction","matricule","date_recrutement","salaire","prime","solde_conge","specialite","numero_ordre","grade_medecin","poste_secretaire","niveau_etude","langues","niveau_acces","perimetre_administration","date_nomination")){String value=rows.getString(column);if(value!=null)fields.put(column,value);}return java.util.Map.copyOf(fields);}}
         catch(SQLException e){throw JdbcUtil.dataAccessException("Lecture du profil professionnel impossible",e);}
     }
 
@@ -154,8 +155,7 @@ public class UserRepoImpl implements UserRepo {
                     connection, sql, false, parameters.toArray());
             var affectedRows = statement.executeUpdate();
             JdbcUtil.logAffectedRows("Modification de l'utilisateur", affectedRows);
-            if (affectedRows > 0) syncSpecialization(utilisateur);
-            return affectedRows > 0;
+            return affectedRows > 0 || existsById(utilisateur.getId());
         } catch (SQLException e) {
             throw JdbcUtil.dataAccessException(
                     "Erreur pendant la modification de l'utilisateur " + utilisateur.getId(), e);
@@ -280,6 +280,16 @@ public class UserRepoImpl implements UserRepo {
             throw JdbcUtil.dataAccessException("Erreur pendant la synchronisation du profil utilisateur", exception);
         } finally {
             JdbcUtil.closeResource(statement);
+        }
+    }
+
+    private boolean existsById(Long userId) {
+        try (var statement = connection.prepareStatement(
+                "SELECT 1 FROM utilisateurs WHERE id_utilisateur=?")) {
+            statement.setLong(1, userId);
+            try (var rows = statement.executeQuery()) { return rows.next(); }
+        } catch (SQLException e) {
+            throw JdbcUtil.dataAccessException("Vérification du compte utilisateur impossible", e);
         }
     }
 

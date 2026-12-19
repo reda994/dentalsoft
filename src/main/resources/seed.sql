@@ -27,7 +27,8 @@ INSERT INTO privileges (id_privilege, code, libelle) VALUES
 (31, 'CLINICAL_WRITE', 'Créer consultations, ordonnances et certificats'),
 (40, 'BILLING_READ', 'Consulter les factures et la situation financière'),
 (41, 'BILLING_WRITE', 'Émettre des factures et encaisser des paiements'),
-(50, 'EXPENSE_MANAGE', 'Saisir les charges du cabinet')
+(50, 'EXPENSE_MANAGE', 'Saisir les charges du cabinet'),
+(51, 'FINANCIAL_REPORT_READ', 'Consulter les recettes, charges et indicateurs financiers')
 ON DUPLICATE KEY UPDATE libelle=VALUES(libelle);
 
 -- 4. Attribution des privilèges (Matrice stricte)
@@ -43,12 +44,10 @@ INSERT INTO role_privileges (id_role, id_privilege) VALUES
 
 -- MEDECIN (Id: 2) : Clinique + Généralise la secrétaire (RG-02) + Charges
 INSERT INTO role_privileges (id_role, id_privilege) VALUES
-(2, 1), (2, 2), (2, 10), (2, 11), (2, 12), (2, 13), (2, 20), (2, 30), (2, 31), (2, 40), (2, 41), (2, 50);
+(2, 1), (2, 2), (2, 10), (2, 11), (2, 12), (2, 13), (2, 20), (2, 30), (2, 31), (2, 40), (2, 41), (2, 50), (2, 51);
 
 -- 5. Utilisateurs de démonstration (Mots de passe hashés BCrypt coût 10)
--- admin.omar         / Admin@2025
--- dr.amine           / Medecin@2025
--- amina.secretariat  / Secretariat@2025
+-- Comptes fictifs ; identifiants publiés dans README.md, jamais stockés en clair ici.
 INSERT INTO utilisateurs (id_utilisateur, nom, prenom, email, cin, tel, sexe, login, mot_de_passe_hash, actif)
 VALUES
 (1, 'El Midaoui', 'Omar', 'admin.omar@yousmile.ma', 'ADMIN001', '0600000001', 'HOMME', 'admin.omar', '$2a$10$0/hyu1W9iF68gLrkwd4//uzF7J8xOgbklfjNLnY7ajG41vbA.Q01y', TRUE),
@@ -89,3 +88,19 @@ INSERT INTO actes (id_acte, libelle, categorie, prix_base, actif) VALUES
 (3, 'Extraction dentaire simple', 'Chirurgie', 450.00, TRUE),
 (4, 'Traitement de carie composite', 'Soins', 500.00, TRUE)
 ON DUPLICATE KEY UPDATE libelle=VALUES(libelle);
+
+-- 9. Référentiels initiaux d'antécédents et de médicaments (sans dossier patient de démonstration)
+INSERT INTO antecedents (code, type, libelle, description, priorite, actif) VALUES
+('ALLERGIE_PENICILLINE', 'ALLERGIE', 'Allergie à la pénicilline', 'À confirmer et documenter par le médecin.', 'ELEVEE', TRUE),
+('ALLERGIE_LATEX', 'ALLERGIE', 'Allergie au latex', 'À confirmer et documenter par le médecin.', 'ELEVEE', TRUE),
+('HYPERTENSION', 'MALADIE_CHRONIQUE', 'Hypertension artérielle', 'Antécédent médical à prendre en compte lors de la consultation.', 'MOYENNE', TRUE),
+('DIABETE', 'MALADIE_CHRONIQUE', 'Diabète', 'Antécédent médical à prendre en compte lors de la consultation.', 'MOYENNE', TRUE),
+('ANTICOAGULANT', 'TRAITEMENT_EN_COURS', 'Traitement anticoagulant', 'Traitement à vérifier et documenter par le médecin.', 'ELEVEE', TRUE)
+ON DUPLICATE KEY UPDATE type=VALUES(type), libelle=VALUES(libelle), description=VALUES(description), priorite=VALUES(priorite), actif=VALUES(actif);
+
+INSERT INTO medicaments (id_medicament, nom, forme, actif) VALUES
+(1, 'Paracétamol', 'Comprimé', TRUE),
+(2, 'Ibuprofène', 'Comprimé', TRUE),
+(3, 'Amoxicilline', 'Gélule', TRUE),
+(4, 'Chlorhexidine', 'Solution buccale', TRUE)
+ON DUPLICATE KEY UPDATE nom=VALUES(nom), forme=VALUES(forme), actif=VALUES(actif);

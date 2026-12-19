@@ -1,10 +1,13 @@
 package ma.dentalsoft.service.security.admin.impl;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.EnumSet;
 import java.util.Comparator;
 import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 import ma.dentalsoft.domain.enums.RoleType;
 import ma.dentalsoft.domain.users.*;
 import ma.dentalsoft.dto.security.admin.*;
@@ -13,10 +16,13 @@ import ma.dentalsoft.repository.api.security.UserRepo;
 import ma.dentalsoft.service.security.admin.api.UserAdministrationService;
 import ma.dentalsoft.service.security.authorization.api.AuthorizationService;
 import ma.dentalsoft.service.security.authentication.api.PasswordEncoder;
+import ma.dentalsoft.service.security.authentication.api.PasswordPolicy;
 import ma.dentalsoft.service.shared.exception.ServiceException;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
 
 public final class UserAdministrationServiceImpl implements UserAdministrationService {
+    private static final Pattern EMAIL = Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern LOGIN = Pattern.compile("^[A-Za-z0-9._-]+$");
     private final UserRepo users; private final RoleRepo roles; private final PasswordEncoder passwords;
     private final JdbcTransactionManager transactions; private final AuthorizationService authorization;
     public UserAdministrationServiceImpl(UserRepo users, RoleRepo roles, PasswordEncoder passwords,
@@ -75,15 +81,25 @@ public final class UserAdministrationServiceImpl implements UserAdministrationSe
     }
     private void validate(UserAccountRequest r, boolean creating) {
         if (r==null || blank(r.nom()) || blank(r.prenom()) || blank(r.email()) || blank(r.login())
-                || r.roles()==null || r.roles().isEmpty() || r.roles().contains(null))
+                || r.roles()==null || r.roles().isEmpty() || r.roles().stream().anyMatch(java.util.Objects::isNull))
             throw new ServiceException("Nom, prénom, email, login et au moins un rôle sont obligatoires");
-        if (r.roles().contains(RoleType.ADMIN) && r.roles().size()>1)
-            throw new ServiceException("Le rôle administrateur ne peut pas être associé à des rôles patients ou cliniques");
-        if (!r.email().matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) throw new ServiceException("Adresse email invalide");
-        if (creating && (r.password()==null || r.password().length()<8)) throw new ServiceException("Le mot de passe doit contenir au moins 8 caractères");
-        if (!blank(r.password()) && r.password().length()<8) throw new ServiceException("Le mot de passe doit contenir au moins 8 caractères");
+        String login = r.login().trim();
+        String email = r.email().trim();
+        if (login.length() < 3 || login.length() > 60 || login.chars().anyMatch(Character::isISOControl)
+                || (!LOGIN.matcher(login).matches() && !EMAIL.matcher(login).matches()))
+            throw new ServiceException("Login invalide : utilisez un identifiant ou une adresse email valide");
+        if (email.length() > 190 || !EMAIL.matcher(email).matches()) throw new ServiceException("Adresse email invalide");
+        if (creating || !blank(r.password())) {
+            String passwordError = PasswordPolicy.validationError(r.password());
+            if (passwordError != null) throw new ServiceException(passwordError);
+        }
         if (r.roles().contains(RoleType.MEDECIN) && (blank(r.specialite()) || blank(r.numeroOrdre()))) throw new ServiceException("La spécialité et le numéro d'ordre du médecin sont obligatoires");
         if (r.roles().contains(RoleType.SECRETAIRE) && blank(r.poste())) throw new ServiceException("Le poste de la secrétaire est obligatoire");
+        validateAmount(r.salaire(), "Le salaire");
+        validateAmount(r.prime(), "La prime");
+        if (r.soldeConge() != null && r.soldeConge() < 0) throw new ServiceException("Le solde de congés ne peut pas être négatif");
+        if (r.dateRecrutement() != null && r.dateRecrutement().isAfter(LocalDate.now()))
+            throw new ServiceException("La date de recrutement ne peut pas être dans le futur");
     }
     private Role primaryRole(Set<RoleType> roleTypes) {
         RoleType primaryType = roleTypes.stream().min(Comparator.comparingInt(Enum::ordinal)).orElseThrow();
@@ -108,16 +124,23 @@ public final class UserAdministrationServiceImpl implements UserAdministrationSe
     private void apply(Utilisateur u, UserAccountRequest r) {
         u.setNom(r.nom().trim()); u.setPrenom(r.prenom().trim()); u.setEmail(r.email().trim()); u.setLogin(r.login().trim());
         u.setTel(clean(r.telephone())); u.setCin(clean(r.cin())); if(r.sexe()!=null) u.setSexe(r.sexe());
-        if (u instanceof Staff s) { if(r.fonction()!=null)s.setFonction(clean(r.fonction()));if(r.matricule()!=null)s.setMatricule(clean(r.matricule()));if(r.dateRecrutement()!=null)s.setDateRecrutement(r.dateRecrutement());if(r.salaire()!=null)s.setSalaire(r.salaire());if(r.prime()!=null)s.setPrime(r.prime());if(r.soldeConge()!=null)s.setSoldeConge(r.soldeConge()); }
+        if (u instanceof Staff s) { s.setFonction(clean(r.fonction()));s.setMatricule(clean(r.matricule()));s.setDateRecrutement(r.dateRecrutement());s.setSalaire(r.salaire());s.setPrime(r.prime());s.setSoldeConge(r.soldeConge()==null?0:r.soldeConge()); }
         if (u instanceof Medecin m) { m.setSpecialite(clean(r.specialite())); m.setNumeroOrdre(clean(r.numeroOrdre())); m.setGrade(clean(r.grade())); }
         if (u instanceof Secretaire s) { s.setPoste(clean(r.poste())); s.setNiveauEtude(clean(r.niveauEtude())); s.setLangues(clean(r.langues())); }
-        if (u instanceof Admin a) { if(r.niveauAcces()!=null)a.setNiveauAcces(clean(r.niveauAcces())==null?"ADMIN":r.niveauAcces());if(r.perimetreAdministration()!=null)a.setPerimetreAdministration(clean(r.perimetreAdministration()));if(r.dateNomination()!=null)a.setDateNomination(r.dateNomination()); }
+        if (u instanceof Admin a) { a.setNiveauAcces(clean(r.niveauAcces())==null?"ADMIN":r.niveauAcces());a.setPerimetreAdministration(clean(r.perimetreAdministration()));a.setDateNomination(r.dateNomination()); }
     }
     private UserAccountDto toDto(Utilisateur u) {
         Set<RoleType> assigned=roles.findRolesByUtilisateurId(u.getId()).stream().map(Role::getType).collect(Collectors.toCollection(()->EnumSet.noneOf(RoleType.class)));
         var fields=users.findProfessionalFields(u.getId());
-        return new UserAccountDto(u.getId(),u.getNom(),u.getPrenom(),u.getLogin(),u.getEmail(),u.getTel(),u.getCin(),Set.copyOf(assigned),Boolean.TRUE.equals(u.getActif()),fields.get("fonction"),fields.get("matricule"),fields.get("specialite"),fields.get("numero_ordre"),fields.get("grade_medecin"),fields.get("poste_secretaire"),fields.get("niveau_etude"),fields.get("langues"),fields.get("niveau_acces"),fields.get("perimetre_administration"));
+        return new UserAccountDto(u.getId(),u.getNom(),u.getPrenom(),u.getLogin(),u.getEmail(),u.getTel(),u.getCin(),Set.copyOf(assigned),Boolean.TRUE.equals(u.getActif()),fields.get("fonction"),fields.get("matricule"),fields.get("specialite"),fields.get("numero_ordre"),fields.get("grade_medecin"),fields.get("poste_secretaire"),fields.get("niveau_etude"),fields.get("langues"),fields.get("niveau_acces"),fields.get("perimetre_administration"),parseDate(fields.get("date_nomination")),parseDate(fields.get("date_recrutement")),parseAmount(fields.get("salaire")),parseAmount(fields.get("prime")),parseInteger(fields.get("solde_conge")));
     }
+    private void validateAmount(BigDecimal amount, String label) {
+        if (amount != null && (amount.signum() < 0 || amount.scale() > 2 || amount.precision() - amount.scale() > 10))
+            throw new ServiceException(label + " doit être positif ou nul et limité à deux décimales");
+    }
+    private LocalDate parseDate(String value) { return value == null ? null : LocalDate.parse(value); }
+    private BigDecimal parseAmount(String value) { return value == null ? null : new BigDecimal(value); }
+    private Integer parseInteger(String value) { return value == null ? null : Integer.valueOf(value); }
     private String clean(String s) { return s==null||s.isBlank()?null:s.trim(); }
     private boolean blank(String s) { return s==null||s.isBlank(); }
 }

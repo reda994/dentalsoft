@@ -18,13 +18,13 @@ public class BCryptPasswordEncoder implements PasswordEncoder {
     }
 
     /**
-     * Crée l'encodeur avec le coût BCrypt demandé.
+     * Crée l'encodeur avec le coût BCrypt demandé (au moins 10).
      *
-     * @param strength facteur de coût compris entre 4 et 31
+     * @param strength facteur de coût compris entre 10 et 31
      */
     public BCryptPasswordEncoder(int strength) {
-        if (strength < 4 || strength > 31) {
-            throw new ServiceException("La force BCrypt doit être comprise entre 4 et 31");
+        if (strength < 10 || strength > 31) {
+            throw new ServiceException("La force BCrypt doit être comprise entre 10 et 31");
         }
         this.strength = strength;
     }

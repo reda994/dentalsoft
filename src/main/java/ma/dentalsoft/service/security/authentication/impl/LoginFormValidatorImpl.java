@@ -13,7 +13,7 @@ public class LoginFormValidatorImpl implements LoginFormValidator {
     private static final int LOGIN_MIN = 3;
     private static final int LOGIN_MAX = 60;
 
-    private static final int PASSWORD_MIN = 4;
+    private static final int PASSWORD_MIN = 8;
     private static final int PASSWORD_MAX = 128;
 
     // Optionnel : si tu acceptes email OU username

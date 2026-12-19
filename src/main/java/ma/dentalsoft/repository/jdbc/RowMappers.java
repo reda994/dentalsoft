@@ -59,6 +59,7 @@ public final class RowMappers {
 
         utilisateur.setLogin(resultSet.getString("login"));
         utilisateur.setMotDePasse(resultSet.getString("mot_de_passe"));
+        try { utilisateur.setAvatar(resultSet.getString("avatar")); } catch (Exception ignored) {}
         try { utilisateur.setActif(resultSet.getBoolean("actif")); } catch (SQLException ignored) {}
 
         try {
@@ -72,8 +73,8 @@ public final class RowMappers {
         } catch (Exception ignored) {}
 
         if (utilisateur instanceof Staff staff) {
-            try { staff.setSalaire(resultSet.getObject("salaire", Double.class)); } catch (Exception ignored) {}
-            try { staff.setPrime(resultSet.getObject("prime", Double.class)); } catch (Exception ignored) {}
+            try { staff.setSalaire(resultSet.getBigDecimal("salaire")); } catch (Exception ignored) {}
+            try { staff.setPrime(resultSet.getBigDecimal("prime")); } catch (Exception ignored) {}
             try {
                 var rec = resultSet.getDate("date_recrutement");
                 if (rec != null) staff.setDateRecrutement(rec.toLocalDate());
@@ -95,6 +96,10 @@ public final class RowMappers {
         } else if (utilisateur instanceof Admin admin) {
             try { admin.setNiveauAcces(resultSet.getString("niveau_acces")); } catch (Exception ignored) {}
             try { admin.setPerimetreAdministration(resultSet.getString("perimetre_administration")); } catch (Exception ignored) {}
+            try {
+                var appointment = resultSet.getDate("date_nomination");
+                if (appointment != null) admin.setDateNomination(appointment.toLocalDate());
+            } catch (Exception ignored) {}
         }
 
         return utilisateur;
