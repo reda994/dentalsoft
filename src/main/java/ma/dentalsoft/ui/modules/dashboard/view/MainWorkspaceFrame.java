@@ -12,6 +12,8 @@ import ma.dentalsoft.dto.agenda.response.DoctorAgendaOptionDto;
 import ma.dentalsoft.dto.patient.request.PatientSortField;
 import ma.dentalsoft.dto.patient.request.SortDirection;
 import ma.dentalsoft.dto.patient.response.PatientSummaryDto;
+import ma.dentalsoft.service.billing.api.GestionFacturation;
+import ma.dentalsoft.ui.modules.billing.view.FacturationDialog;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
 import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
@@ -114,6 +116,14 @@ public class MainWorkspaceFrame extends JFrame {
                 authService.logout();
             }
         });
+        if (principal.role() != RoleType.ADMIN && principal.privileges() != null && principal.privileges().contains("BILLING_READ")) {
+            JButton facturation = Theme.secondaryButton("Facturation");
+            facturation.addActionListener(e -> {
+                var service = ApplicationContext.getInstance().getBean(GestionFacturation.class);
+                new FacturationDialog(this, service, principal.privileges().contains("BILLING_WRITE")).setVisible(true);
+            });
+            rightPanel.add(facturation);
+        }
         if (principal.role() == RoleType.MEDECIN && principal.privileges() != null
                 && principal.privileges().contains("CLINICAL_WRITE")) {
             JButton clinicalButton = Theme.secondaryButton("Module clinique");
