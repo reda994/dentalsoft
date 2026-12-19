@@ -5,6 +5,7 @@ import java.util.List;
 public interface AntecedentRepo {
     List<Antecedent> findActiveCatalog();
     List<Antecedent> findCatalogIncludingInactive();
+    Antecedent saveCatalog(Antecedent antecedent);
     boolean isActiveCatalogItem(long antecedentId);
     List<DossierAntecedent> findForDossier(long dossierId, boolean includeInactive);
     void associate(DossierAntecedent association);

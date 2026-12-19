@@ -93,6 +93,32 @@ class AntecedentServiceImplTest {
         assertEquals(Boolean.FALSE, antecedents.catalogActiveValue);
     }
 
+    @Test void doctorCanCreateValidatedCatalogEntry() {
+        var created = service.createCatalogItem(new ma.dentalsoft.dto.patient.request.AntecedentCatalogRequest(
+                " asthma ", " maladie_chronique ", " Asthme ", "Suivi respiratoire", " critique "));
+
+        assertEquals("ASTHMA", created.code());
+        assertEquals("MALADIE_CHRONIQUE", created.type());
+        assertEquals("Asthme", created.libelle());
+        assertEquals("CRITIQUE", created.priorite());
+        assertTrue(created.actif());
+    }
+
+    @Test void invalidCatalogEntryIsRejectedBeforePersistence() {
+        assertThrows(ServiceException.class, () -> service.createCatalogItem(
+                new ma.dentalsoft.dto.patient.request.AntecedentCatalogRequest("bad code", "AUTRE", "Test", null, "FAIBLE")));
+        assertNull(antecedents.savedCatalogItem);
+    }
+
+    @Test void doctorCanUpdateCatalogEntryAndReactivateIt() {
+        service.updateCatalogItem(4L, new ma.dentalsoft.dto.patient.request.AntecedentCatalogRequest(
+                "asthma_v2", "AUTRE", "Asthme suivi", null, "ELEVEE"));
+        service.setCatalogItemActive(4L, true);
+
+        assertEquals("ASTHMA_V2", antecedents.savedCatalogItem.code());
+        assertEquals(Boolean.TRUE, antecedents.catalogActiveValue);
+    }
+
     @Test void historyReadRequiresClinicalReadPrivilege() {
         setPrivileges("CLINICAL_WRITE");
 
@@ -131,11 +157,13 @@ class AntecedentServiceImplTest {
         boolean catalogCheckCalled;
         int historyReadCount;
         DossierAntecedent savedAssociation;
+        Antecedent savedCatalogItem;
         Boolean associationActiveValue;
         Boolean catalogActiveValue;
 
         @Override public List<Antecedent> findActiveCatalog() { return List.of(); }
-        @Override public List<Antecedent> findCatalogIncludingInactive() { return List.of(); }
+        @Override public List<Antecedent> findCatalogIncludingInactive() { return List.of(new Antecedent(4L,"ASTHMA","MALADIE_CHRONIQUE","Asthme",null,"MOYENNE",true)); }
+        @Override public Antecedent saveCatalog(Antecedent item) { savedCatalogItem = item; return new Antecedent(4L,item.code(),item.type(),item.libelle(),item.description(),item.priorite(),item.actif()); }
         @Override public boolean isActiveCatalogItem(long antecedentId) { catalogCheckCalled = true; return catalogItemActive; }
         @Override public List<DossierAntecedent> findForDossier(long dossierId, boolean includeInactive) { historyReadCount++; return List.of(); }
         @Override public void associate(DossierAntecedent association) { savedAssociation = association; }
@@ -153,6 +181,7 @@ class AntecedentServiceImplTest {
         @Override public Patient findByIdAndNotArchived(long id) { return patient(); }
         @Override public List<Patient> search(String query, boolean includeArchived, PatientSortField sort, SortDirection direction, int offset, int limit) { return List.of(); }
         @Override public long count(String query, boolean includeArchived) { return 0; }
+        @Override public ma.dentalsoft.domain.patient.PatientStatistics statistics(LocalDate today) { return new ma.dentalsoft.domain.patient.PatientStatistics(0,0,0,0,0); }
         @Override public Patient insert(Patient patient) { throw new UnsupportedOperationException(); }
         @Override public boolean update(Patient patient) { throw new UnsupportedOperationException(); }
         @Override public boolean updateBloodGroup(long patientId, String bloodGroup) { throw new UnsupportedOperationException(); }
