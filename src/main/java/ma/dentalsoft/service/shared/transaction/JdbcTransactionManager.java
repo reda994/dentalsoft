@@ -46,6 +46,6 @@ public class JdbcTransactionManager {
         if (!isLocalTx) return;
         try {
             connection.setAutoCommit(true);
-        } catch (SQLException ignored) {}
+        } catch (SQLException exception) { /* La transaction a déjà été commitée ou annulée. */ }
     }
 }

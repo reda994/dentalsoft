@@ -12,7 +12,6 @@ import java.util.prefs.Preferences;
 
 public class LoginUI extends JFrame {
     private static final String PREF_LOGIN = "saved_login";
-    private static final String PREF_PASSWORD = "saved_password";
     private static final String PREF_REMEMBER = "remember_me";
     private static final Preferences PREFS = Preferences.userNodeForPackage(LoginUI.class);
 
@@ -120,7 +119,7 @@ public class LoginUI extends JFrame {
 
         passwordPanel = new PasswordInputPanel();
 
-        rememberMeCheckBox = new JCheckBox("Se souvenir de moi");
+        rememberMeCheckBox = new JCheckBox("Se souvenir de mon login");
         rememberMeCheckBox.setFont(Theme.font(Font.PLAIN, 13));
         rememberMeCheckBox.setForeground(Theme.TEXT_MUTED);
         rememberMeCheckBox.setOpaque(false);
@@ -174,14 +173,12 @@ public class LoginUI extends JFrame {
     }
 
     private void loadSavedCredentials() {
+        // Nettoie l'ancienne préférence au cas où une version antérieure y aurait stocké un mot de passe.
+        PREFS.remove("saved_password");
         String savedLogin = PREFS.get(PREF_LOGIN, "");
         boolean rememberMe = PREFS.getBoolean(PREF_REMEMBER, false);
         if (!savedLogin.isBlank()) loginField.setText(savedLogin);
         rememberMeCheckBox.setSelected(rememberMe);
-        if (rememberMe) {
-            String savedPw = PREFS.get(PREF_PASSWORD, "");
-            if (!savedPw.isBlank()) passwordPanel.setText(savedPw);
-        }
     }
 
     public void showError(String msg) {
