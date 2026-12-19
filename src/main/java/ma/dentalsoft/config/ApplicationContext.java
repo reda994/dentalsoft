@@ -1,5 +1,7 @@
 package ma.dentalsoft.config;
 
+import ma.dentalsoft.service.billing.api.GestionFacturation;
+import ma.dentalsoft.service.billing.impl.GestionFacturationJdbc;
 import ma.dentalsoft.repository.api.security.RoleRepo;
 import ma.dentalsoft.repository.api.security.UserRepo;
 import ma.dentalsoft.repository.api.agenda.RdvRepo;
@@ -138,6 +140,8 @@ public class ApplicationContext {
                     .getDeclaredConstructor(UserRepo.class, RoleRepo.class, LoginFormValidator.class, PasswordEncoder.class)
                     .newInstance(userRepo, roleRepo, validator, encoder);
             beans.put(AuthService.class, authService);
+            beans.put(GestionFacturation.class,
+                    new GestionFacturationJdbc(connection, txManager, authService::getCurrentPrincipal));
 
             var loginControllerClass = Class.forName(required(props, "controller.loginController"));
             LoginController loginController = (LoginController) loginControllerClass
