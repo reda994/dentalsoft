@@ -1,3 +1,5 @@
+
+//had fichier prepare les composont et cree leur relation
 package ma.dentalsoft.config;
 
 import ma.dentalsoft.repository.api.security.RoleRepo;
@@ -69,7 +71,7 @@ public class ApplicationContext {
             var txManager = new JdbcTransactionManager(connection);
             beans.put(JdbcTransactionManager.class, txManager);
 
-            PatientRepo patientRepo = new PatientRepoImpl(connection);
+            PatientRepo patientRepo = new PatientRepoImpl(connection);//bach tconnecta m3a sql
             DossierMedicalRepo dossierRepo = new DossierMedicalRepoImpl(connection);
             AntecedentRepo antecedentRepo = new AntecedentRepoImpl(connection);
             PatientServiceImpl patientService = new PatientServiceImpl(patientRepo, dossierRepo, txManager);
