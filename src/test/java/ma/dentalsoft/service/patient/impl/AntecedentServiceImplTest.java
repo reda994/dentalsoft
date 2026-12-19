@@ -102,7 +102,8 @@ class AntecedentServiceImplTest {
 
     private static void setPrivileges(String... privileges) {
         SessionManager.setSession(new UserPrincipal(12L, "Médecin Test", "medecin@example.test", "medecin",
-                RoleType.MEDECIN, Sexe.Femme, List.of(privileges), null, LocalDateTime.now()));
+                RoleType.MEDECIN, Sexe.Femme, List.of(privileges), null, LocalDateTime.now(),
+                List.of(RoleType.MEDECIN)));
     }
 
     private static java.sql.Connection connection(SessionState state) {
