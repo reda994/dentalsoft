@@ -71,6 +71,24 @@ class PatientServiceImplTest {
         assertFalse(transactionState.transactionStarted);
     }
 
+    @Test void invalidEmailIsRejectedBeforeOpeningTransaction() {
+        var request = new PatientCreateRequest("Martin", "Nora", LocalDate.now().minusYears(25), Sexe.Femme,
+                null, null, null, "adresse-invalide", null, null, null, null, null, null);
+
+        assertThrows(ServiceException.class, () -> service.register(request));
+
+        assertFalse(transactionState.transactionStarted);
+    }
+
+    @Test void overlongCinIsRejectedBeforeOpeningTransaction() {
+        var request = new PatientCreateRequest("Martin", "Nora", LocalDate.now().minusYears(25), Sexe.Femme,
+                "C".repeat(31), null, null, null, null, null, null, null, null, null);
+
+        assertThrows(ServiceException.class, () -> service.register(request));
+
+        assertFalse(transactionState.transactionStarted);
+    }
+
     @Test void administrativeDetailsDoNotExposeBloodGroup() {
         var details = service.findById(1L);
 
