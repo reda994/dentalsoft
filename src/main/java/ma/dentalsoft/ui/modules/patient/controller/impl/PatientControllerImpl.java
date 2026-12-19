@@ -8,6 +8,7 @@ import ma.dentalsoft.dto.patient.request.SortDirection;
 import ma.dentalsoft.dto.patient.response.PatientDetailsDto;
 import ma.dentalsoft.dto.patient.response.PatientPageDto;
 import ma.dentalsoft.dto.patient.response.PatientClinicalDataDto;
+import ma.dentalsoft.dto.patient.response.DossierMedicalDto;
 import ma.dentalsoft.service.patient.api.PatientRegistrationService;
 import ma.dentalsoft.service.patient.api.PatientService;
 import ma.dentalsoft.service.patient.api.AntecedentService;
@@ -26,6 +27,7 @@ public final class PatientControllerImpl implements PatientController {
     @Override public PatientPageDto search(String query,boolean archived,int page,int pageSize,PatientSortField sort,SortDirection direction){return patients.search(query,archived,page,pageSize,sort,direction);}
     @Override public PatientDetailsDto create(PatientCreateRequest request){return registration.register(request);}
     @Override public PatientDetailsDto findById(long patientId){return patients.findById(patientId);}
+    @Override public DossierMedicalDto getDossier(long patientId){return patients.getDossier(patientId);}
     @Override public PatientDetailsDto update(long patientId,PatientUpdateRequest request){return patients.update(patientId,request);}
     @Override public void archive(long patientId){patients.archive(patientId);}
     @Override public void unarchive(long patientId){patients.unarchive(patientId);}

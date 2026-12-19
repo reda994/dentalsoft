@@ -10,6 +10,8 @@ import ma.dentalsoft.ui.modules.clinical.controller.ClinicalController;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
 
 import javax.swing.*;
+import java.awt.Component;
+import java.awt.Window;
 import java.sql.Connection;
 
 /**
@@ -35,6 +37,34 @@ public final class ClinicalLauncher {
                 new ClinicalController(new ClinicalModule(connection)).open();
             } catch (Exception e) {
                 Alert.error(null, "Impossible d'ouvrir le module clinique : " + e.getMessage());
+            }
+        });
+    }
+
+    /** Opens M4 category statistics for one medical record, or globally when the ID is null. */
+    public static void showActStatistics(Component owner, UserPrincipal authenticatedPrincipal, Long idDossier) {
+        SwingUtilities.invokeLater(() -> {
+            if (authenticatedPrincipal == null || authenticatedPrincipal.role() != RoleType.MEDECIN
+                    || authenticatedPrincipal.privileges() == null
+                    || !authenticatedPrincipal.privileges().contains("CLINICAL_READ")) {
+                Alert.error(owner, "Les statistiques cliniques sont réservées au médecin autorisé.");
+                return;
+            }
+            if (idDossier != null && idDossier <= 0) {
+                Alert.error(owner, "L'identifiant du dossier médical est invalide.");
+                return;
+            }
+            SessionManager.setSession(authenticatedPrincipal);
+            try {
+                Connection connection = ApplicationContext.getInstance().getBean(Connection.class);
+                if (connection == null || connection.isClosed())
+                    throw new ServiceException("La connexion partagée à MySQL n'est pas disponible");
+                ClinicalController controller = new ClinicalController(new ClinicalModule(connection));
+                Window window = owner == null ? null : SwingUtilities.getWindowAncestor(owner);
+                new ma.dentalsoft.ui.modules.clinical.view.ActCategoryStatisticsDialog(
+                        window, controller, idDossier).setVisible(true);
+            } catch (Exception e) {
+                Alert.error(owner, "Impossible d'ouvrir les statistiques cliniques : " + e.getMessage());
             }
         });
     }

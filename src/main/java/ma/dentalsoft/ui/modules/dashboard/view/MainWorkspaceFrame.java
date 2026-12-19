@@ -131,6 +131,12 @@ public class MainWorkspaceFrame extends JFrame {
             clinicalButton.addActionListener(e -> ClinicalLauncher.open(principal));
             rightPanel.add(clinicalButton);
         }
+        if (principal.role() == RoleType.MEDECIN && principal.privileges() != null
+                && principal.privileges().contains("CLINICAL_READ")) {
+            JButton actStatisticsButton = Theme.secondaryButton("Statistiques des actes");
+            actStatisticsButton.addActionListener(e -> ClinicalLauncher.showActStatistics(this, principal, null));
+            rightPanel.add(actStatisticsButton);
+        }
         rightPanel.add(userProfileBtn);
         rightPanel.add(logoutBtn);
         header.add(rightPanel, BorderLayout.EAST);

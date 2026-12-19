@@ -44,6 +44,17 @@ public class ClinicalController {
         execute(() -> module.interventions().statisticsByActCategory(), view::showActStatistics, null);
     }
 
+    public void refreshActStatisticsForDossier(Long idDossier) {
+        execute(() -> module.interventions().statisticsByActCategoryForDossier(idDossier),
+                view::showActStatistics, "Statistiques du dossier médical");
+    }
+
+    public List<ActeCategoryStatisticDTO> loadActStatistics(Long idDossier) {
+        return idDossier == null
+                ? module.interventions().statisticsByActCategory()
+                : module.interventions().statisticsByActCategoryForDossier(idDossier);
+    }
+
     public void createActe(String libelle, String categorie, String prix) {
         execute(() -> module.actes().create(new ActeDTO(null, libelle, categorie,
                         new BigDecimal(prix), true)),

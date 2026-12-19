@@ -115,6 +115,32 @@ public class InterventionRepoImpl implements InterventionRepo {
         }
     }
 
+    @Override
+    public List<ActeCategoryStatisticDTO> statisticsByActCategoryForDossier(Long idDossier) {
+        if (idDossier == null || idDossier <= 0)
+            throw new IllegalArgumentException("Un identifiant de dossier valide est obligatoire");
+        String sql = "SELECT a.categorie, COUNT(i.id_intervention) AS nombre_interventions, "
+                + "COALESCE(SUM(i.quantite), 0) AS quantite_totale, "
+                + "COALESCE(SUM(i.quantite * i.prix_unitaire), 0.00) AS montant_total "
+                + "FROM dossiers_medicaux d CROSS JOIN actes a "
+                + "LEFT JOIN consultations c ON c.id_dossier = d.id_dossier AND c.statut = 'VALIDEE' "
+                + "LEFT JOIN interventions i ON i.id_consultation = c.id_consultation AND i.id_acte = a.id_acte "
+                + "WHERE d.id_dossier = ? "
+                + "GROUP BY a.categorie ORDER BY a.categorie";
+        List<ActeCategoryStatisticDTO> statistics = new ArrayList<>();
+        try (PreparedStatement statement = JdbcUtil.prepareStatement(connection, sql, false, idDossier);
+             ResultSet rows = statement.executeQuery()) {
+            while (rows.next()) {
+                statistics.add(new ActeCategoryStatisticDTO(rows.getString("categorie"),
+                        rows.getLong("nombre_interventions"), rows.getLong("quantite_totale"),
+                        rows.getBigDecimal("montant_total")));
+            }
+            return statistics;
+        } catch (SQLException e) {
+            throw JdbcUtil.dataAccessException("Erreur de calcul des statistiques par dossier médical", e);
+        }
+    }
+
     private List<Intervention> find(String sql, Object... parameters) {
         List<Intervention> interventions = new ArrayList<>();
         try (PreparedStatement statement = JdbcUtil.prepareStatement(connection, sql, false, parameters);
