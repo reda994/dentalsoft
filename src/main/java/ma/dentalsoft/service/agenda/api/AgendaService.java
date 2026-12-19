@@ -5,6 +5,7 @@ import ma.dentalsoft.domain.agenda.Indisponibilite;
 import ma.dentalsoft.domain.enums.StatutRdv;
 import ma.dentalsoft.dto.agenda.request.RdvRequest;
 import ma.dentalsoft.dto.agenda.request.IndisponibiliteRequest;
+import ma.dentalsoft.dto.agenda.response.AgendaEntryDto;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -13,6 +14,8 @@ public interface AgendaService {
     List<Rdv> findByPeriod(long medecinId, LocalDateTime debut, LocalDateTime fin);
     List<Rdv> findToday(long medecinId, LocalDate date);
     List<Rdv> findQueue(long medecinId, LocalDate date);
+    List<AgendaEntryDto> findAgendaEntries(LocalDateTime debut, LocalDateTime fin, Long medecinId, StatutRdv statut);
+    List<AgendaEntryDto> findQueueEntries(LocalDateTime debut, LocalDateTime fin, Long medecinId);
     Rdv findById(long id);
     Rdv create(RdvRequest request);
     Rdv reschedule(long id, RdvRequest request);

@@ -1,7 +1,7 @@
 package ma.dentalsoft.ui.modules.agenda.view;
 
-import ma.dentalsoft.domain.agenda.Rdv;
 import ma.dentalsoft.domain.enums.RoleType;
+import ma.dentalsoft.dto.agenda.response.AgendaEntryDto;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
 import ma.dentalsoft.ui.modules.agenda.controller.api.AgendaController;
 import ma.dentalsoft.ui.view.palette.Theme;
@@ -13,7 +13,6 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.List;
 import java.util.Objects;
 
 /** Vue M3 de consultation de l'agenda et de la file d'attente. */
@@ -64,7 +63,7 @@ public final class AgendaView extends JPanel {
     }
 
     private DefaultTableModel model() {
-        return new DefaultTableModel(new Object[]{"RDV", "Dossier", "Début", "Fin", "Motif", "Statut", "Arrivée"}, 0) {
+        return new DefaultTableModel(new Object[]{"RDV", "Patient", "Médecin", "Début", "Fin", "Motif", "Statut"}, 0) {
             @Override public boolean isCellEditable(int row, int column) { return false; }
         };
     }
@@ -75,8 +74,8 @@ public final class AgendaView extends JPanel {
             long doctorId = principal.role() == RoleType.MEDECIN
                     ? principal.id()
                     : Long.parseLong(doctorField.getText().trim());
-            fill(agendaModel, controller.day(doctorId, date));
-            fill(queueModel, controller.queue(doctorId, date));
+            fill(agendaModel, controller.entries(date.atStartOfDay(), date.plusDays(1).atStartOfDay(), doctorId, null));
+            fill(queueModel, controller.queueEntries(date.atStartOfDay(), date.plusDays(1).atStartOfDay(), doctorId));
         } catch (DateTimeParseException ex) {
             Alert.error(this, "La date doit respecter le format AAAA-MM-JJ.");
         } catch (NumberFormatException ex) {
@@ -86,12 +85,13 @@ public final class AgendaView extends JPanel {
         }
     }
 
-    private void fill(DefaultTableModel model, List<Rdv> appointments) {
+    private void fill(DefaultTableModel model, java.util.List<AgendaEntryDto> appointments) {
         model.setRowCount(0);
-        for (Rdv appointment : appointments) {
+        for (AgendaEntryDto appointment : appointments) {
             model.addRow(new Object[]{
-                    appointment.id(), appointment.dossierId(), appointment.debut(), appointment.fin(),
-                    appointment.motif(), appointment.statut(), appointment.arriveeAt() == null ? "" : appointment.arriveeAt()
+                    appointment.id(), appointment.patientPrenom()+" "+appointment.patientNom(),
+                    appointment.medecinPrenom()+" "+appointment.medecinNom(),
+                    appointment.debut(), appointment.fin(), appointment.motif(), appointment.statut()
             });
         }
     }
