@@ -19,6 +19,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /** Écran administratif patient ; aucune donnée clinique n'y est affichée. */
@@ -50,10 +51,11 @@ public final class PatientManagementPanel extends JPanel {
     private void toggleArchive(){int row=table.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Sélectionnez un patient.");return;}PatientSummaryDto patient=model.getPatientAt(table.convertRowIndexToModel(row));try{if(patient.archive())controller.unarchive(patient.id());else controller.archive(patient.id());reload();}catch(RuntimeException ex){error(ex);}}
     private void createPatient(){
         JTextField nom=new JTextField(),prenom=new JTextField(),dob=new JTextField(),cin=new JTextField(),passport=new JTextField(),tel=new JTextField(),email=new JTextField(),address=new JTextField(),profession=new JTextField(),insurance=new JTextField(),mutuelle=new JTextField(),emergencyName=new JTextField(),emergencyPhone=new JTextField();
+        dob.setToolTipText("Format attendu : AAAA-MM-JJ, par exemple 2005-09-27");
         JComboBox<Sexe> sex=new JComboBox<>(Sexe.values());
         JPanel form=new JPanel(new GridLayout(0,2,8,6));Object[][] fields={{"Nom *",nom},{"Prénom *",prenom},{"Naissance (AAAA-MM-JJ) *",dob},{"Sexe",sex},{"CIN",cin},{"Passeport",passport},{"Téléphone",tel},{"Email",email},{"Adresse",address},{"Profession",profession},{"Mutuelle",mutuelle},{"N° assurance",insurance},{"Contact urgence",emergencyName},{"Tél. urgence",emergencyPhone}};for(Object[] f:fields){form.add(new JLabel((String)f[0]));form.add((Component)f[1]);}
         if(JOptionPane.showConfirmDialog(this,new JScrollPane(form),"Créer une fiche patient",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION)return;
-        try{LocalDate birth=LocalDate.parse(dob.getText().trim());controller.create(new PatientCreateRequest(nom.getText(),prenom.getText(),birth,(Sexe)sex.getSelectedItem(),cin.getText(),passport.getText(),tel.getText(),email.getText(),address.getText(),profession.getText(),mutuelle.getText(),insurance.getText(),emergencyName.getText(),emergencyPhone.getText()));reload();JOptionPane.showMessageDialog(this,"Patient et dossier médical créés.");}catch(Exception ex){error(ex);}
+        try{LocalDate birth=parseBirthDate(dob.getText());controller.create(new PatientCreateRequest(nom.getText(),prenom.getText(),birth,(Sexe)sex.getSelectedItem(),cin.getText(),passport.getText(),tel.getText(),email.getText(),address.getText(),profession.getText(),mutuelle.getText(),insurance.getText(),emergencyName.getText(),emergencyPhone.getText()));reload();JOptionPane.showMessageDialog(this,"Patient et dossier médical créés.");}catch(Exception ex){error(ex);}
     }
     private void editPatient(){
         int row=table.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Sélectionnez un patient.");return;}
@@ -61,6 +63,7 @@ public final class PatientManagementPanel extends JPanel {
         try{
             PatientDetailsDto patient=controller.findById(selected.id());
             JTextField nom=new JTextField(patient.nom()),prenom=new JTextField(patient.prenom()),dob=new JTextField(patient.dateNaissance().toString()),cin=new JTextField(value(patient.cin())),passport=new JTextField(value(patient.passeport())),tel=new JTextField(value(patient.telephone())),email=new JTextField(value(patient.email())),address=new JTextField(value(patient.adresse())),profession=new JTextField(value(patient.profession())),mutuelle=new JTextField(value(patient.mutuelle())),insurance=new JTextField(value(patient.numeroAssurance())),emergencyName=new JTextField(value(patient.contactUrgenceNom())),emergencyPhone=new JTextField(value(patient.contactUrgenceTelephone()));
+            dob.setToolTipText("Format attendu : AAAA-MM-JJ, par exemple 2005-09-27");
             JComboBox<Sexe> sex=new JComboBox<>(Sexe.values());sex.setSelectedItem(patient.sexe());
             boolean canUpdate=SessionManager.hasPrivilege("PATIENT_UPDATE")&&!patient.archive();
             for(JTextField field:List.of(nom,prenom,dob,cin,passport,tel,email,address,profession,mutuelle,insurance,emergencyName,emergencyPhone))field.setEditable(canUpdate);
@@ -69,11 +72,12 @@ public final class PatientManagementPanel extends JPanel {
             Object[] options=canUpdate?new Object[]{"Enregistrer","Fermer"}:new Object[]{"Fermer"};
             int choice=JOptionPane.showOptionDialog(this,new JScrollPane(form),"Fiche patient — "+patient.prenom()+" "+patient.nom(),JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,options,options[0]);
             if(!canUpdate||choice!=0)return;
-            controller.update(patient.id(),new PatientUpdateRequest(nom.getText(),prenom.getText(),LocalDate.parse(dob.getText().trim()),(Sexe)sex.getSelectedItem(),cin.getText(),passport.getText(),tel.getText(),email.getText(),address.getText(),profession.getText(),mutuelle.getText(),insurance.getText(),emergencyName.getText(),emergencyPhone.getText()));
+            controller.update(patient.id(),new PatientUpdateRequest(nom.getText(),prenom.getText(),parseBirthDate(dob.getText()),(Sexe)sex.getSelectedItem(),cin.getText(),passport.getText(),tel.getText(),email.getText(),address.getText(),profession.getText(),mutuelle.getText(),insurance.getText(),emergencyName.getText(),emergencyPhone.getText()));
             reload();JOptionPane.showMessageDialog(this,"Fiche patient mise à jour.");
         }catch(Exception ex){error(ex);}
     }
     private static String value(String value){return value==null?"":value;}
+    private static LocalDate parseBirthDate(String value){try{return LocalDate.parse(value.trim());}catch(DateTimeParseException ex){throw new IllegalArgumentException("Date invalide. Utilisez le format AAAA-MM-JJ, par exemple 2005-09-27.",ex);}}
     private void manageAntecedents(){
         int row=table.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Sélectionnez un patient.");return;}
         PatientSummaryDto patient=model.getPatientAt(table.convertRowIndexToModel(row));
