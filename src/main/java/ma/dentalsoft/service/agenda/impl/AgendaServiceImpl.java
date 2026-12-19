@@ -72,6 +72,22 @@ public class AgendaServiceImpl implements AgendaService {
             return null;
         });
     }
+    @Override public void startConsultation(long id){
+        authorizeDoctorOnly();
+        var principal=SessionManager.getSession();
+        tx.execute(()->{
+            Rdv appointment=rdvs.findByIdForUpdate(id).orElseThrow(()->new ServiceException("Rendez-vous introuvable."));
+            if(!Objects.equals(appointment.medecinId(),principal.id()))
+                throw new ServiceException("Le rendez-vous n'appartient pas au médecin connecté.");
+            if(appointment.statut()!=StatutRdv.ARRIVE)
+                throw new ServiceException("Le rendez-vous doit être marqué comme arrivé.");
+            if(!appointment.debut().toLocalDate().equals(LocalDate.now()))
+                throw new ServiceException("La consultation ne peut démarrer que le jour du rendez-vous.");
+            if(!rdvs.updateStatus(id,StatutRdv.EN_COURS,appointment.arriveeAt()))
+                throw new ServiceException("Impossible de démarrer la consultation.");
+            return null;
+        });
+    }
     @Override public void markArrived(long id){transition(id,StatutRdv.ARRIVE);}
     @Override public List<Indisponibilite> findUnavailabilities(long doctor,LocalDateTime start,LocalDateTime end){authorizeDoctorOnly();range(start,end);return indispos.findByPeriod(doctor,start,end);}
     @Override public Indisponibilite createUnavailability(IndisponibiliteRequest r){authorizeDoctorOnly();if(r==null||r.medecinId()==null||r.medecinId()<=0)throw new ServiceException("Médecin obligatoire.");range(r.debut(),r.fin());if(r.motif()!=null&&r.motif().length()>500)throw new ServiceException("Le motif ne peut pas dépasser 500 caractères.");if(!rdvs.doctorActive(r.medecinId()))throw new ServiceException("Médecin inactif ou introuvable.");return tx.execute(()->{rdvs.lockDoctor(r.medecinId());if(indispos.hasOverlap(r.medecinId(),r.debut(),r.fin()))throw new ServiceException("Une indisponibilité chevauche déjà ce créneau.");if(rdvs.hasOverlap(r.medecinId(),r.debut(),r.fin(),null))throw new ServiceException("Des rendez-vous actifs occupent ce créneau.");return indispos.save(new Indisponibilite(null,r.medecinId(),r.debut(),r.fin(),r.motif(),true));});}

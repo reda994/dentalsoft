@@ -74,8 +74,11 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
                 .noneMatch(medicament -> medicament.id().equals(medicamentId))) {
             throw new ServiceException("Sélectionnez un médicament actif");
         }
+        if (quantite <= 0) throw new ServiceException("La quantité doit être supérieure à zéro");
+        if (dureeJours <= 0) throw new ServiceException("La durée doit être supérieure à zéro");
+        if (frequence == null || frequence.isBlank()) throw new ServiceException("La fréquence est obligatoire");
         var prescription = new Prescription(null, ordonnanceId, medicamentId, null,
-                quantite, frequence == null ? "" : frequence.trim(), dureeJours);
+                quantite, frequence.trim(), dureeJours);
         if (!ordonnanceRepo.addPrescription(ordonnanceId, prescription)) {
             throw new ServiceException("Impossible d'ajouter la prescription : vérifiez le brouillon et le médicament actif");
         }

@@ -126,7 +126,7 @@ public class CertificatServiceImpl implements CertificatService {
     }
 
     private String cleanMotif(String motif) {
-        if (motif == null || motif.isBlank()) return null;
+        if (motif == null || motif.isBlank()) throw new ServiceException("Le motif du certificat est obligatoire");
         String clean = motif.trim();
         if (clean.length() > 500) throw new ServiceException("Le motif ne peut pas dépasser 500 caractères");
         return clean;

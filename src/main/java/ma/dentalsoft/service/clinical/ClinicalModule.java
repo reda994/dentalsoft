@@ -30,11 +30,15 @@ public final class ClinicalModule {
     private final ConsultationLookup consultationLookup;
 
     public ClinicalModule(Connection connection) {
+        this(connection, connection == null ? null : new JdbcTransactionManager(connection));
+    }
+
+    public ClinicalModule(Connection connection, JdbcTransactionManager transactionManager) {
         if (connection == null) throw new IllegalArgumentException("La connexion JDBC est obligatoire");
+        if (transactionManager == null) throw new IllegalArgumentException("Le gestionnaire de transaction est obligatoire");
         var acteRepo = new ActeRepoImpl(connection);
         var consultationRepo = new ConsultationRepoImpl(connection);
         var interventionRepo = new InterventionRepoImpl(connection);
-        var transactionManager = new JdbcTransactionManager(connection);
         PatientService patientService = new PatientServiceImpl(
                 new PatientRepoImpl(connection), new DossierMedicalRepoImpl(connection), transactionManager);
 

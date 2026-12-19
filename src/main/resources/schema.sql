@@ -287,6 +287,7 @@ CREATE TABLE IF NOT EXISTS medicaments (
     id_medicament BIGINT NOT NULL AUTO_INCREMENT,
     nom VARCHAR(200) NOT NULL,
     forme VARCHAR(100),
+    principe_actif VARCHAR(200) NOT NULL,
     actif BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT pk_medicaments PRIMARY KEY (id_medicament)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -314,7 +315,9 @@ CREATE TABLE IF NOT EXISTS prescriptions (
     CONSTRAINT fk_prescriptions_ordonnance FOREIGN KEY (id_ordonnance)
         REFERENCES ordonnances (id_ordonnance) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_prescriptions_medicament FOREIGN KEY (id_medicament)
-        REFERENCES medicaments (id_medicament) ON DELETE RESTRICT ON UPDATE RESTRICT
+        REFERENCES medicaments (id_medicament) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_prescriptions_quantite CHECK (quantite > 0),
+    CONSTRAINT chk_prescriptions_duree CHECK (duree_jours > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS certificats (
@@ -322,13 +325,14 @@ CREATE TABLE IF NOT EXISTS certificats (
     id_consultation BIGINT NOT NULL,
     date_debut DATE NOT NULL,
     date_fin DATE NOT NULL,
-    motif VARCHAR(500),
+    motif VARCHAR(500) NOT NULL,
     date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_emission DATETIME,
     statut ENUM('BROUILLON', 'EMIS') NOT NULL DEFAULT 'BROUILLON',
     CONSTRAINT pk_certificats PRIMARY KEY (id_certificat),
     CONSTRAINT fk_certificats_consultation FOREIGN KEY (id_consultation)
-        REFERENCES consultations (id_consultation) ON DELETE RESTRICT ON UPDATE RESTRICT
+        REFERENCES consultations (id_consultation) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT chk_certificats_dates CHECK (date_fin >= date_debut)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS factures (

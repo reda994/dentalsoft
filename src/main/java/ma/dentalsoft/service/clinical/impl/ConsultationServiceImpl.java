@@ -50,7 +50,7 @@ public class ConsultationServiceImpl implements ConsultationService {
                     throw new ServiceException("Le rendez-vous doit appartenir au dossier et au médecin connectés");
                 if (rdv.statut() != StatutRdv.ARRIVE && rdv.statut() != StatutRdv.EN_COURS)
                     throw new ServiceException("Le rendez-vous doit être marqué ARRIVE avant la consultation");
-                agendaService.transition(dto.idRdv(), StatutRdv.EN_COURS);
+                agendaService.startConsultation(dto.idRdv());
             }
             return toDto(consultationRepo.save(consultation));
         });
