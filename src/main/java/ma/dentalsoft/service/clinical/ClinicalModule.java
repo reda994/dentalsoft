@@ -5,6 +5,9 @@ import ma.dentalsoft.repository.mySql.clinical.ConsultationRepoImpl;
 import ma.dentalsoft.repository.mySql.clinical.InterventionRepoImpl;
 import ma.dentalsoft.repository.mySql.patient.DossierMedicalRepoImpl;
 import ma.dentalsoft.repository.mySql.patient.PatientRepoImpl;
+import ma.dentalsoft.repository.mySql.agenda.RdvRepoImpl;
+import ma.dentalsoft.repository.mySql.agenda.IndisponibiliteRepoImpl;
+import ma.dentalsoft.service.agenda.impl.AgendaServiceImpl;
 import ma.dentalsoft.service.clinical.api.ActeService;
 import ma.dentalsoft.service.clinical.api.ConsultationService;
 import ma.dentalsoft.service.clinical.api.InterventionService;
@@ -36,7 +39,9 @@ public final class ClinicalModule {
                 new PatientRepoImpl(connection), new DossierMedicalRepoImpl(connection), transactionManager);
 
         acteService = new ActeServiceImpl(acteRepo);
-        consultationService = new ConsultationServiceImpl(consultationRepo, patientService, transactionManager);
+        var agendaService = new AgendaServiceImpl(new RdvRepoImpl(connection),
+                new IndisponibiliteRepoImpl(connection), transactionManager);
+        consultationService = new ConsultationServiceImpl(consultationRepo, patientService, transactionManager, agendaService);
         consultationLookup = new ValidatedConsultationLookup(consultationService);
         interventionService = new InterventionServiceImpl(
                 interventionRepo, consultationRepo, acteRepo, transactionManager);

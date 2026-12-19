@@ -3,6 +3,7 @@ package ma.dentalsoft.service.clinical.impl;
 import ma.dentalsoft.domain.clinical.Acte;
 import ma.dentalsoft.domain.clinical.Intervention;
 import ma.dentalsoft.dto.clinical.InterventionDTO;
+import ma.dentalsoft.dto.clinical.ActeCategoryStatisticDTO;
 import ma.dentalsoft.repository.api.clinical.ActeRepo;
 import ma.dentalsoft.repository.api.clinical.ConsultationRepo;
 import ma.dentalsoft.repository.api.clinical.InterventionRepo;
@@ -104,6 +105,12 @@ public class InterventionServiceImpl implements InterventionService {
                 .map(Intervention::getSousTotal)
                 .reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    @Override
+    public List<ActeCategoryStatisticDTO> statisticsByActCategory() {
+        ClinicalAccess.require("CLINICAL_READ");
+        return interventionRepo.statisticsByActCategory();
     }
 
     private void requireDraft(Long idConsultation) {
