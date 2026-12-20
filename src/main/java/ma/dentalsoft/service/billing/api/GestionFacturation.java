@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public interface GestionFacturation extends FactureService {
+public interface GestionFacturation extends FactureService, SituationPatientService, PaiementService {
+    ma.dentalsoft.domain.printing.PrintDocument document(long facture, Long paiement);
     long creer(long consultation);
     void valider(long facture);
     void annuler(long facture, String motif);

@@ -4,14 +4,18 @@ import ma.dentalsoft.config.ApplicationContext;
 import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.domain.enums.RoleType;
 import ma.dentalsoft.domain.enums.StatutRdv;
+import ma.dentalsoft.domain.agenda.Indisponibilite;
+import ma.dentalsoft.dto.agenda.request.IndisponibiliteRequest;
 import ma.dentalsoft.dto.agenda.request.RdvRequest;
 import ma.dentalsoft.dto.agenda.response.AgendaEntryDto;
+import ma.dentalsoft.dto.agenda.response.DoctorAgendaOptionDto;
+import ma.dentalsoft.dto.patient.request.PatientSortField;
+import ma.dentalsoft.dto.patient.request.SortDirection;
+import ma.dentalsoft.dto.patient.response.PatientSummaryDto;
 import ma.dentalsoft.service.billing.api.GestionFacturation;
 import ma.dentalsoft.ui.modules.billing.view.FacturationDialog;
 import ma.dentalsoft.dto.security.authentication.UserPrincipal;
-import ma.dentalsoft.repository.jdbc.JdbcUtil;
 import ma.dentalsoft.service.security.authentication.api.AuthService;
-import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
 import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
 import ma.dentalsoft.ui.modules.patient.view.PatientManagementPanel;
 import ma.dentalsoft.ui.modules.agenda.controller.api.AgendaController;
@@ -28,10 +32,6 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.Color;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -42,8 +42,6 @@ import java.util.List;
 public class MainWorkspaceFrame extends JFrame {
     private final AuthService authService;
     private final LoginController loginController;
-    private final Connection connection;
-    private final JdbcTransactionManager transactionManager;
     private UserPrincipal principal;
     private JButton userProfileBtn;
     private final PatientController patientController;
@@ -56,6 +54,7 @@ public class MainWorkspaceFrame extends JFrame {
     private DefaultTableModel queueModel;
     private DefaultTableModel absenceModel;
     private JTextField dateFilter;
+    private JTextField patientSearchField;
     private JComboBox<String> doctorFilter;
     private JComboBox<String> statusFilter;
     private JComboBox<String> periodFilter;
@@ -66,8 +65,10 @@ public class MainWorkspaceFrame extends JFrame {
     private JButton arrivalRdvButton;
     private JButton startRdvButton;
     private JButton finishRdvButton;
-    private JButton arrivalQueueButton;
     private JButton startQueueButton;
+    private JButton editAbsenceButton;
+    private JButton deactivateAbsenceButton;
+    private JButton affectedAppointmentsButton;
 
     public MainWorkspaceFrame(UserPrincipal principal, AuthService authService, LoginController loginController, PatientController patientController) {
         this.principal = principal;
@@ -75,8 +76,6 @@ public class MainWorkspaceFrame extends JFrame {
         this.loginController = loginController;
         this.patientController = patientController;
         this.agendaController = ApplicationContext.getInstance().getBean(AgendaController.class);
-        this.connection = ApplicationContext.getInstance().getBean(Connection.class);
-        this.transactionManager = ApplicationContext.getInstance().getBean(JdbcTransactionManager.class);
         setTitle("DentalSoft V1.0 — Espace de Travail Cabinet Dentaire");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1200, 750);
@@ -100,7 +99,7 @@ public class MainWorkspaceFrame extends JFrame {
         addActionIf("USER_MANAGE", "Comptes", () -> AdministrationDialogs.users(this), rightPanel);
         addActionIf("CABINET_MANAGE", "Cabinet", () -> AdministrationDialogs.cabinet(this), rightPanel);
         addActionIf("EXPENSE_MANAGE", "Charges", () -> AdministrationDialogs.charges(this), rightPanel);
-        addActionIf("BILLING_READ", "Finances", () -> AdministrationDialogs.report(this), rightPanel);
+        if (principal.role() == RoleType.MEDECIN) addActionIf("BILLING_READ", "Finances", () -> AdministrationDialogs.report(this), rightPanel);
 
         userProfileBtn = Theme.secondaryButton("👤 " + principal.getNomComplet() + " (" + roleNames() + ")");
         userProfileBtn.addActionListener(e -> {
@@ -150,10 +149,8 @@ public class MainWorkspaceFrame extends JFrame {
     }
 
     private boolean canUseAgenda() {
-        return principal != null && principal.role() != RoleType.ADMIN
-                && (principal.role() == RoleType.MEDECIN || principal.role() == RoleType.SECRETAIRE)
-                && principal.privileges() != null && principal.privileges().contains("AGENDA_MANAGE")
-                && connection != null && transactionManager != null;
+        return principal != null && (isDoctor() || isSecretary())
+                && principal.privileges() != null && principal.privileges().contains("AGENDA_MANAGE");
     }
 
     private JPanel buildWelcome() {
@@ -175,7 +172,7 @@ public class MainWorkspaceFrame extends JFrame {
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Agenda", buildAgenda());
         tabs.addTab("File d'attente", buildQueue());
-        if (principal.role() == RoleType.MEDECIN) tabs.addTab("Mes indisponibilités", buildAbsences());
+        if (isDoctor()) tabs.addTab("Mes indisponibilités", buildAbsences());
         if (SessionManager.hasPrivilege("PATIENT_READ")) {
             tabs.addTab("Gestion des patients", new PatientManagementPanel(patientController));
         }
@@ -192,13 +189,15 @@ public class MainWorkspaceFrame extends JFrame {
         JPanel primaryActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2)); primaryActions.setBackground(Theme.SURFACE);
         JPanel statusActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2)); statusActions.setBackground(Theme.SURFACE);
         dateFilter = new JTextField(LocalDate.now().toString(), 10);
+        patientSearchField = new JTextField(12);
         periodFilter = new JComboBox<>(new String[]{"Jour", "Semaine", "Mois"});
         doctorFilter = new JComboBox<>();
         statusFilter = new JComboBox<>(new String[]{"Tous", "En attente", "Confirmé", "Arrivé", "En consultation", "Terminé", "Annulé", "Absent"});
-        if (principal.role() == RoleType.MEDECIN) doctorFilter.addItem(principal.id() + " — Mon agenda");
+        if (isDoctor() && !isSecretary()) doctorFilter.addItem(principal.id() + " — Mon agenda");
         else { doctorFilter.addItem("Tous les médecins"); loadDoctors(doctorFilter); }
-        JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshAgenda());
-        JButton add = Theme.primaryButton("Ajouter"); add.setEnabled(isSecretary()); add.addActionListener(e -> editAppointment(0));
+        JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshAgendaAndQueue());
+        JButton searchPatient = Theme.secondaryButton("Rechercher"); searchPatient.addActionListener(e -> refreshAgenda());
+        JButton add = Theme.primaryButton("Ajouter"); add.setEnabled(isSecretary() || isDoctor()); add.addActionListener(e -> editAppointment(0));
         editRdvButton = Theme.secondaryButton("Modifier"); editRdvButton.setEnabled(false); editRdvButton.addActionListener(e -> editSelectedAppointment());
         confirmRdvButton = Theme.secondaryButton("Confirmer"); confirmRdvButton.setEnabled(false); confirmRdvButton.addActionListener(e -> changeSelectedStatus("CONFIRME"));
         cancelRdvButton = Theme.secondaryButton("Annuler le rendez-vous"); cancelRdvButton.setEnabled(false); cancelRdvButton.addActionListener(e -> cancelSelectedAppointment());
@@ -210,6 +209,7 @@ public class MainWorkspaceFrame extends JFrame {
         criteria.add(new JLabel("Vue")); criteria.add(periodFilter);
         criteria.add(new JLabel("Médecin")); criteria.add(doctorFilter);
         criteria.add(new JLabel("Statut")); criteria.add(statusFilter);
+        criteria.add(new JLabel("Patient")); criteria.add(patientSearchField); criteria.add(searchPatient);
         for (JButton b : new JButton[]{refresh, add, editRdvButton, confirmRdvButton, cancelRdvButton}) primaryActions.add(b);
         for (JButton b : new JButton[]{arrivalRdvButton, absentRdvButton, startRdvButton, finishRdvButton}) statusActions.add(b);
         actions.add(primaryActions);
@@ -227,10 +227,11 @@ public class MainWorkspaceFrame extends JFrame {
             if (!e.getValueIsAdjusting()) updateAgendaActionButtons();
         });
         panel.add(new JScrollPane(agendaTable), BorderLayout.CENTER);
-        dateFilter.addActionListener(e -> refreshAgenda());
-        periodFilter.addActionListener(e -> refreshAgenda());
-        doctorFilter.addActionListener(e -> refreshAgenda());
-        statusFilter.addActionListener(e -> refreshAgenda());
+        dateFilter.addActionListener(e -> refreshAgendaAndQueue());
+        patientSearchField.addActionListener(e -> refreshAgenda());
+        periodFilter.addActionListener(e -> refreshAgendaAndQueue());
+        doctorFilter.addActionListener(e -> refreshAgendaAndQueue());
+        statusFilter.addActionListener(e -> refreshAgendaAndQueue());
         refreshAgenda();
         return panel;
     }
@@ -238,12 +239,11 @@ public class MainWorkspaceFrame extends JFrame {
     private JPanel buildQueue() {
         JPanel panel = new JPanel(new BorderLayout(8, 8)); panel.setBorder(new EmptyBorder(12, 12, 12, 12)); panel.setBackground(Theme.BACKGROUND);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT)); actions.setBackground(Theme.SURFACE);
-        JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshQueue());
-        arrivalQueueButton = Theme.primaryButton("Enregistrer l'arrivée"); arrivalQueueButton.setEnabled(false); arrivalQueueButton.addActionListener(e -> queueTransition("ARRIVE"));
+        JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshAgendaAndQueue());
         startQueueButton = Theme.secondaryButton("Démarrer consultation"); startQueueButton.setEnabled(false); startQueueButton.addActionListener(e -> queueTransition("EN_COURS"));
-        actions.add(refresh); actions.add(arrivalQueueButton); actions.add(startQueueButton); panel.add(actions, BorderLayout.NORTH);
-        queueModel = model("ID", "Patient", "Médecin", "Début prévu", "Arrivée", "Statut"); queueTable = new JTable(queueModel); queueTable.setDefaultEditor(Object.class, null); queueTable.setAutoCreateRowSorter(true);
-        queueTable.getColumnModel().getColumn(5).setCellRenderer(new StatusCellRenderer());
+        actions.add(refresh); actions.add(startQueueButton); panel.add(actions, BorderLayout.NORTH);
+        queueModel = model("N°", "ID", "Patient", "Médecin", "Début prévu", "Arrivée", "Statut"); queueTable = new JTable(queueModel); queueTable.setDefaultEditor(Object.class, null);
+        queueTable.getColumnModel().getColumn(6).setCellRenderer(new StatusCellRenderer());
         queueTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) updateQueueActionButtons();
         });
@@ -253,7 +253,7 @@ public class MainWorkspaceFrame extends JFrame {
 
     private void updateAgendaActionButtons() {
         int selected = agendaTable == null ? -1 : agendaTable.getSelectedRow();
-        boolean secretary = isSecretary();
+        boolean canManageAppointments = isSecretary() || isDoctor();
         if (editRdvButton != null) editRdvButton.setEnabled(false);
         if (confirmRdvButton != null) confirmRdvButton.setEnabled(false);
         if (cancelRdvButton != null) cancelRdvButton.setEnabled(false);
@@ -268,13 +268,13 @@ public class MainWorkspaceFrame extends JFrame {
         LocalDateTime end = selectedAgendaEnd(row);
         boolean pending = status.equals("PLANIFIE") || status.equals("CONFIRME");
         boolean today = end.toLocalDate().equals(LocalDate.now());
-        if (editRdvButton != null) editRdvButton.setEnabled(secretary && pending);
-        if (confirmRdvButton != null) confirmRdvButton.setEnabled(secretary && status.equals("PLANIFIE"));
-        if (cancelRdvButton != null) cancelRdvButton.setEnabled(secretary && (pending || status.equals("ARRIVE")));
-        if (absentRdvButton != null) absentRdvButton.setEnabled(secretary && pending && !LocalDateTime.now().isBefore(end));
-        if (arrivalRdvButton != null) arrivalRdvButton.setEnabled(secretary && pending && today);
-        if (startRdvButton != null) startRdvButton.setEnabled(secretary && status.equals("ARRIVE") && today);
-        if (finishRdvButton != null) finishRdvButton.setEnabled(secretary && status.equals("EN_COURS"));
+        if (editRdvButton != null) editRdvButton.setEnabled(canManageAppointments && pending);
+        if (confirmRdvButton != null) confirmRdvButton.setEnabled(canManageAppointments && status.equals("PLANIFIE"));
+        if (cancelRdvButton != null) cancelRdvButton.setEnabled(canManageAppointments && (pending || status.equals("ARRIVE")));
+        if (absentRdvButton != null) absentRdvButton.setEnabled(canManageAppointments && pending && !LocalDateTime.now().isBefore(end));
+        if (arrivalRdvButton != null) arrivalRdvButton.setEnabled(canManageAppointments && pending && today);
+        if (startRdvButton != null) startRdvButton.setEnabled(canManageAppointments && status.equals("ARRIVE") && today);
+        if (finishRdvButton != null) finishRdvButton.setEnabled(canManageAppointments && status.equals("EN_COURS"));
     }
 
     private LocalDateTime selectedAgendaEnd(int modelRow) {
@@ -287,27 +287,28 @@ public class MainWorkspaceFrame extends JFrame {
 
     private void updateQueueActionButtons() {
         int selected = queueTable == null ? -1 : queueTable.getSelectedRow();
-        if (arrivalQueueButton != null) arrivalQueueButton.setEnabled(false);
         if (startQueueButton != null) startQueueButton.setEnabled(false);
         if (selected < 0) return;
 
         int row = queueTable.convertRowIndexToModel(selected);
-        String status = String.valueOf(queueModel.getValueAt(row, 5));
-        Object startValue = queueModel.getValueAt(row, 3);
+        String status = String.valueOf(queueModel.getValueAt(row, 6));
+        Object startValue = queueModel.getValueAt(row, 4);
         LocalDateTime scheduled = startValue instanceof LocalDateTime value
                 ? value
                 : LocalDateTime.parse(startValue.toString().replace(' ', 'T'));
         boolean today = scheduled.toLocalDate().equals(LocalDate.now());
-        boolean pending = status.equals("PLANIFIE") || status.equals("CONFIRME");
-        if (arrivalQueueButton != null) arrivalQueueButton.setEnabled(isSecretary() && pending && today);
-        if (startQueueButton != null) {
-            startQueueButton.setEnabled(isSecretary() && status.equals("ARRIVE") && today);
-        }
+        if (startQueueButton != null) startQueueButton.setEnabled((isSecretary() || isDoctor())
+                && status.equals("ARRIVE") && today);
     }
 
     private boolean isSecretary() {
         return principal != null && (principal.role() == RoleType.SECRETAIRE
                 || principal.roles() != null && principal.roles().contains(RoleType.SECRETAIRE));
+    }
+
+    private boolean isDoctor() {
+        return principal != null && (principal.role() == RoleType.MEDECIN
+                || principal.roles() != null && principal.roles().contains(RoleType.MEDECIN));
     }
 
     private void cancelSelectedAppointment() {
@@ -330,10 +331,13 @@ public class MainWorkspaceFrame extends JFrame {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT)); actions.setBackground(Theme.SURFACE);
         JButton refresh = Theme.secondaryButton("Actualiser"); refresh.addActionListener(e -> refreshAbsences());
         JButton add = Theme.primaryButton("Ajouter"); add.addActionListener(e -> editAbsence(0));
-        JButton edit = Theme.secondaryButton("Modifier"); edit.addActionListener(e -> editSelectedAbsence());
-        JButton delete = Theme.secondaryButton("Supprimer"); delete.addActionListener(e -> deleteSelectedAbsence());
-        actions.add(refresh); actions.add(add); actions.add(edit); actions.add(delete); panel.add(actions, BorderLayout.NORTH);
-        absenceModel = model("ID", "Début", "Fin", "Motif", "Actif"); absenceTable = new JTable(absenceModel); absenceTable.setDefaultEditor(Object.class, null); absenceTable.setAutoCreateRowSorter(true); panel.add(new JScrollPane(absenceTable), BorderLayout.CENTER);
+        editAbsenceButton = Theme.secondaryButton("Modifier"); editAbsenceButton.setEnabled(false); editAbsenceButton.addActionListener(e -> editSelectedAbsence());
+        deactivateAbsenceButton = Theme.secondaryButton("Désactiver"); deactivateAbsenceButton.setEnabled(false); deactivateAbsenceButton.addActionListener(e -> deleteSelectedAbsence());
+        affectedAppointmentsButton = Theme.secondaryButton("RDV concernés"); affectedAppointmentsButton.setEnabled(false); affectedAppointmentsButton.addActionListener(e -> showSelectedAffectedAppointments());
+        actions.add(refresh); actions.add(add); actions.add(editAbsenceButton); actions.add(deactivateAbsenceButton); actions.add(affectedAppointmentsButton); panel.add(actions, BorderLayout.NORTH);
+        absenceModel = model("ID", "Début", "Fin", "Motif", "Actif"); absenceTable = new JTable(absenceModel); absenceTable.setDefaultEditor(Object.class, null); absenceTable.setAutoCreateRowSorter(true);
+        absenceTable.getSelectionModel().addListSelectionListener(e -> { if(!e.getValueIsAdjusting())updateAbsenceActionButtons(); });
+        panel.add(new JScrollPane(absenceTable), BorderLayout.CENTER);
         refreshAbsences(); return panel;
     }
 
@@ -383,9 +387,11 @@ public class MainWorkspaceFrame extends JFrame {
     }
 
     private void loadDoctors(JComboBox<String> combo) {
-        try (PreparedStatement ps = JdbcUtil.prepareStatement(connection, "SELECT u.id_utilisateur, u.nom, u.prenom FROM utilisateurs u JOIN medecins m ON m.id_utilisateur=u.id_utilisateur JOIN utilisateur_roles ur ON ur.id_utilisateur=u.id_utilisateur JOIN roles r ON r.id_role=ur.id_role WHERE r.type='MEDECIN' AND u.actif=TRUE ORDER BY u.nom,u.prenom", false); ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) combo.addItem(rs.getLong(1) + " — " + rs.getString(3) + " " + rs.getString(2));
-        } catch (SQLException ex) { showError("Chargement des médecins impossible", ex); }
+        try {
+            for (DoctorAgendaOptionDto doctor : agendaController.activeDoctors()) {
+                combo.addItem(doctor.id() + " — " + doctor.prenom() + " " + doctor.nom());
+            }
+        } catch (RuntimeException ex) { showError("Chargement des médecins impossible", ex); }
     }
 
     private void refreshAgenda() {
@@ -413,8 +419,8 @@ public class MainWorkspaceFrame extends JFrame {
             String statusCode = selectedStatusCode();
             StatutRdv status = statusCode == null ? null : StatutRdv.valueOf(statusCode);
             Long doctorId = doctor == null ? null : Long.parseLong(doctor);
-            List<AgendaEntryDto> entries=agendaController.entries(
-                    rangeStart.atStartOfDay(),rangeEnd.atStartOfDay(),doctorId,status);
+            List<AgendaEntryDto> entries=agendaController.search(
+                    rangeStart.atStartOfDay(),rangeEnd.atStartOfDay(),doctorId,status,patientSearchField.getText());
             for(AgendaEntryDto entry:entries){
                 agendaModel.addRow(new Object[]{entry.id(),entry.patientPrenom()+" "+entry.patientNom(),
                         entry.medecinPrenom()+" "+entry.medecinNom(),entry.debut().toLocalDate(),
@@ -446,8 +452,9 @@ public class MainWorkspaceFrame extends JFrame {
             String selectedDoctor = selectedId(doctorFilter);
             Long doctorId=selectedDoctor==null?null:Long.parseLong(selectedDoctor);
             List<AgendaEntryDto> entries=agendaController.queueEntries(date.atStartOfDay(),date.plusDays(1).atStartOfDay(),doctorId);
+            int position=1;
             for(AgendaEntryDto entry:entries){
-                queueModel.addRow(new Object[]{entry.id(),entry.patientPrenom()+" "+entry.patientNom(),
+                queueModel.addRow(new Object[]{position++,entry.id(),entry.patientPrenom()+" "+entry.patientNom(),
                         entry.medecinPrenom()+" "+entry.medecinNom(),entry.debut(),
                         entry.arriveeAt()==null?"":entry.arriveeAt(),entry.statut().name()});
             }
@@ -459,15 +466,90 @@ public class MainWorkspaceFrame extends JFrame {
         }
     }
 
+    private void refreshAgendaAndQueue() {
+        refreshAgenda();
+        refreshQueue();
+    }
+
     private void refreshAbsences() {
         if(absenceModel==null)return; absenceModel.setRowCount(0);
-        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT id_indisponibilite,debut,fin,motif,actif FROM indisponibilites WHERE id_medecin=? ORDER BY debut",false,principal.id());ResultSet rs=ps.executeQuery()){while(rs.next())absenceModel.addRow(new Object[]{rs.getLong(1),rs.getTimestamp(2).toLocalDateTime(),rs.getTimestamp(3).toLocalDateTime(),rs.getString(4),rs.getBoolean(5)});}catch(SQLException ex){showError("Chargement des indisponibilités impossible",ex);}
+        try {
+            for (Indisponibilite item : agendaController.allUnavailabilities(principal.id())) {
+                absenceModel.addRow(new Object[]{item.id(), item.debut(), item.fin(), item.motif(), item.actif()});
+            }
+        } catch (RuntimeException ex) {
+            showError("Chargement des indisponibilités impossible", ex);
+        }
+        updateAbsenceActionButtons();
+    }
+
+    private void updateAbsenceActionButtons(){
+        int selected=absenceTable==null?-1:absenceTable.getSelectedRow();
+        boolean active=false;
+        if(selected>=0){
+            int row=absenceTable.convertRowIndexToModel(selected);
+            active=Boolean.parseBoolean(String.valueOf(absenceModel.getValueAt(row,4)));
+        }
+        if(editAbsenceButton!=null)editAbsenceButton.setEnabled(isDoctor()&&active);
+        if(deactivateAbsenceButton!=null)deactivateAbsenceButton.setEnabled(isDoctor()&&active);
+        if(affectedAppointmentsButton!=null)affectedAppointmentsButton.setEnabled(isDoctor()&&selected>=0);
+    }
+
+    private void showSelectedAffectedAppointments(){
+        int selected=absenceTable==null?-1:absenceTable.getSelectedRow();
+        if(selected<0){Alert.error(this,"Sélectionnez une indisponibilité.");return;}
+        int row=absenceTable.convertRowIndexToModel(selected);
+        LocalDateTime start=LocalDateTime.parse(absenceModel.getValueAt(row,1).toString().replace(' ','T'));
+        LocalDateTime end=LocalDateTime.parse(absenceModel.getValueAt(row,2).toString().replace(' ','T'));
+        showAffectedAppointments(start,end);
+    }
+
+    private void showAffectedAppointments(LocalDateTime start,LocalDateTime end){
+        try{
+            List<AgendaEntryDto> appointments=agendaController.affectedAppointments(principal.id(),start,end);
+            if(appointments.isEmpty()){
+                Alert.info(this,"Aucun rendez-vous ne chevauche cette indisponibilité.");
+                return;
+            }
+            DefaultTableModel affectedModel=model("ID","Patient","Début","Fin","Motif","Statut");
+            for(AgendaEntryDto appointment:appointments){
+                affectedModel.addRow(new Object[]{appointment.id(),appointment.patientPrenom()+" "+appointment.patientNom(),
+                        appointment.debut(),appointment.fin(),appointment.motif(),appointment.statut().name()});
+            }
+            JTable affectedTable=new JTable(affectedModel);
+            affectedTable.setAutoCreateRowSorter(true);
+            affectedTable.setDefaultEditor(Object.class,null);
+            affectedTable.getColumnModel().getColumn(5).setCellRenderer(new StatusCellRenderer());
+            int choice=JOptionPane.showOptionDialog(this,new JScrollPane(affectedTable),"Rendez-vous concernés",
+                    JOptionPane.DEFAULT_OPTION,JOptionPane.INFORMATION_MESSAGE,null,
+                    new Object[]{"Déplacer le rendez-vous","Fermer"},"Fermer");
+            if(choice==0){
+                int selected=affectedTable.getSelectedRow();
+                if(selected<0){Alert.error(this,"Sélectionnez un rendez-vous à déplacer.");return;}
+                int row=affectedTable.convertRowIndexToModel(selected);
+                String status=String.valueOf(affectedModel.getValueAt(row,5));
+                if(!status.equals("PLANIFIE")&&!status.equals("CONFIRME")){
+                    Alert.error(this,"Seuls les rendez-vous en attente ou confirmés peuvent être déplacés.");
+                    return;
+                }
+                editAppointment(Long.parseLong(affectedModel.getValueAt(row,0).toString()));
+            }
+        }catch(RuntimeException ex){showError("Lecture des rendez-vous concernés impossible",ex);}
     }
 
     private void editAppointment(long id) {
-        if(!isSecretary())return;
+        if(!isSecretary()&&!isDoctor())return;
         JComboBox<String> patients=new JComboBox<>(); JComboBox<String> doctors=new JComboBox<>();
-        try(PreparedStatement ps=connection.prepareStatement("SELECT p.id_patient,p.prenom,p.nom FROM patients p JOIN dossiers_medicaux d ON d.id_patient=p.id_patient WHERE p.archive=FALSE ORDER BY p.nom,p.prenom");ResultSet rs=ps.executeQuery()){while(rs.next())patients.addItem(rs.getLong(1)+" — "+rs.getString(2)+" "+rs.getString(3));}catch(SQLException ex){showError("Chargement des patients impossible",ex);return;}
+        try {
+            int page=0;
+            long pages;
+            do {
+                var result=patientController.search(null,false,page,200,PatientSortField.NOM,SortDirection.ASC);
+                for(PatientSummaryDto patient:result.elements())patients.addItem(patient.id()+" — "+patient.prenom()+" "+patient.nom());
+                pages=result.totalPages();
+                page++;
+            } while(page<pages);
+        } catch(RuntimeException ex){showError("Chargement des patients actifs impossible",ex);return;}
         loadDoctors(doctors);
         if (patients.getItemCount() == 0) {
             Alert.error(this, "Aucun patient actif avec dossier médical n'est disponible.");
@@ -484,17 +566,17 @@ public class MainWorkspaceFrame extends JFrame {
         JTextField reason=new JTextField();
         Object[] form={"Patient (dossier médical existant)",patients,"Médecin",doctors,"Date (AAAA-MM-JJ)",date,"Début (HH:MM)",start,"Fin (HH:MM)",end,"Motif",reason};
         if(id!=0){
-            try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_patient,r.id_medecin,r.debut,r.fin,r.motif,r.statut FROM rdv r JOIN dossiers_medicaux d ON d.id_dossier=r.id_dossier WHERE r.id_rdv=?",false,id);ResultSet rs=ps.executeQuery()){
-                if(!rs.next())return;
-                String currentStatus=rs.getString(6);
+            try {
+                AgendaEntryDto appointment=agendaController.appointment(id);
+                String currentStatus=appointment.statut().name();
                 if(!currentStatus.equals("PLANIFIE")&&!currentStatus.equals("CONFIRME")){
                     Alert.error(this,"Seuls les rendez-vous en attente ou confirmés peuvent être modifiés.");
                     return;
                 }
-                if(!selectComboId(patients,rs.getLong(1))||!selectComboId(doctors,rs.getLong(2))){Alert.error(this,"Le patient est archivé ou le médecin est inactif; ce rendez-vous ne peut pas être modifié avec les sélections disponibles.");return;}
-                LocalDateTime a=rs.getTimestamp(3).toLocalDateTime(),b=rs.getTimestamp(4).toLocalDateTime();
-                date.setText(a.toLocalDate().toString());start.setText(a.toLocalTime().toString());end.setText(b.toLocalTime().toString());reason.setText(rs.getString(5));
-            }catch(SQLException ex){showError("Lecture du rendez-vous impossible",ex);return;}
+                if(!selectComboId(patients,appointment.patientId())||!selectComboId(doctors,appointment.medecinId())){Alert.error(this,"Le patient est archivé ou le médecin est inactif; ce rendez-vous ne peut pas être modifié avec les sélections disponibles.");return;}
+                LocalDateTime a=appointment.debut(),b=appointment.fin();
+                date.setText(a.toLocalDate().toString());start.setText(a.toLocalTime().toString());end.setText(b.toLocalTime().toString());reason.setText(appointment.motif()==null?"":appointment.motif());
+            }catch(RuntimeException ex){showError("Lecture du rendez-vous impossible",ex);return;}
         }
         while(true){
             if(JOptionPane.showConfirmDialog(this,form,id==0?"Nouveau rendez-vous":"Modifier le rendez-vous",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
@@ -508,7 +590,7 @@ public class MainWorkspaceFrame extends JFrame {
                 if(from.isBefore(LocalDateTime.now()))throw new IllegalArgumentException("Le rendez-vous doit être planifié à une date et une heure futures.");
                 String motif=reason.getText()==null?"":reason.getText().trim();
                 if(motif.length()>500)throw new IllegalArgumentException("Le motif ne peut pas dépasser 500 caractères.");
-                long dossier=findPatientDossier(patient);
+                long dossier=agendaController.activeDossierIdForPatient(patient);
                 if(dossier==0)throw new IllegalArgumentException("Ce patient ne possède pas de dossier médical.");
                 RdvRequest request=new RdvRequest(dossier,doctor,from,to,motif);
                 if(id==0)agendaController.create(request);
@@ -517,7 +599,8 @@ public class MainWorkspaceFrame extends JFrame {
                 periodFilter.setSelectedItem("Jour");
                 selectComboId(doctorFilter,doctor);
                 statusFilter.setSelectedItem("Tous");
-                refreshAgenda();refreshQueue();
+                patientSearchField.setText("");
+                refreshAgendaAndQueue();
                 return;
             }catch(DateTimeParseException ex){
                 Alert.error(this,"Date ou heure invalide. Utilisez AAAA-MM-JJ et HH:MM.");
@@ -540,81 +623,68 @@ public class MainWorkspaceFrame extends JFrame {
         }
     }
 
-    private long findPatientDossier(long patient)throws SQLException{
-        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT d.id_dossier FROM dossiers_medicaux d JOIN patients p ON p.id_patient=d.id_patient WHERE p.id_patient=? AND p.archive=FALSE",false,patient);ResultSet rs=ps.executeQuery()){return rs.next()?rs.getLong(1):0;}
-    }
-
-    private void validateDoctor(long doctor)throws SQLException{
-        try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT 1 FROM utilisateurs u JOIN medecins m ON m.id_utilisateur=u.id_utilisateur JOIN utilisateur_roles ur ON ur.id_utilisateur=u.id_utilisateur JOIN roles ro ON ro.id_role=ur.id_role WHERE u.id_utilisateur=? AND u.actif=TRUE AND ro.type='MEDECIN' FOR UPDATE",false,doctor);ResultSet rs=ps.executeQuery()){if(!rs.next())throw new IllegalArgumentException("Médecin inexistant, inactif ou sans rôle MEDECIN.");}
-    }
-
     private void editSelectedAppointment(){int row=agendaTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez un rendez-vous.");return;}editAppointment(Long.parseLong(agendaModel.getValueAt(agendaTable.convertRowIndexToModel(row),0).toString()));}
     private void changeSelectedStatus(String target){int row=agendaTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez un rendez-vous.");return;}changeStatus(Long.parseLong(agendaModel.getValueAt(agendaTable.convertRowIndexToModel(row),0).toString()),target);}
-    private void queueTransition(String target){int row=queueTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez un patient.");return;}changeStatus(Long.parseLong(queueModel.getValueAt(queueTable.convertRowIndexToModel(row),0).toString()),target);}
+    private void queueTransition(String target){int row=queueTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez un patient.");return;}changeStatus(Long.parseLong(queueModel.getValueAt(queueTable.convertRowIndexToModel(row),1).toString()),target);}
 
     private void changeStatus(long id,String target){
         if(!canUseAgenda())return;
         try {
             agendaController.setStatus(id, StatutRdv.valueOf(target));
+            boolean statusFilterReset = !"Tous".equals(statusFilter.getSelectedItem());
             statusFilter.setSelectedItem("Tous");
-            refreshAgenda();
-            refreshQueue();
+            if (!statusFilterReset) refreshAgendaAndQueue();
         } catch (Exception ex) {
             Alert.error(this, ex.getMessage() == null ? "Changement de statut impossible" : ex.getMessage());
         }
     }
 
     private void editAbsence(long id){
-        if(principal.role()!=RoleType.MEDECIN||!canUseAgenda())return;
+        if(!isDoctor()||!canUseAgenda())return;
         JTextField start=new JTextField(LocalDateTime.now().withSecond(0).withNano(0).toString());
         JTextField end=new JTextField(LocalDateTime.now().plusHours(1).withSecond(0).withNano(0).toString());
         JTextField reason=new JTextField();
-        if(id!=0){try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT debut,fin,motif FROM indisponibilites WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE",false,id,principal.id());ResultSet rs=ps.executeQuery()){if(!rs.next())return;start.setText(rs.getTimestamp(1).toLocalDateTime().toString());end.setText(rs.getTimestamp(2).toLocalDateTime().toString());reason.setText(rs.getString(3));}catch(SQLException ex){showError("Lecture impossible",ex);return;}}
+        if(id!=0){
+            try {
+                Indisponibilite existing=agendaController.unavailability(id,principal.id());
+                if(!existing.actif()){Alert.error(this,"Une indisponibilité inactive ne peut pas être modifiée.");return;}
+                start.setText(existing.debut().toString());end.setText(existing.fin().toString());reason.setText(existing.motif()==null?"":existing.motif());
+            } catch(RuntimeException ex){showError("Lecture impossible",ex);return;}
+        }
         Object[] form={"Début (AAAA-MM-JJTHH:MM)",start,"Fin (AAAA-MM-JJTHH:MM)",end,"Motif",reason};
         if(JOptionPane.showConfirmDialog(this,form,id==0?"Ajouter indisponibilité":"Modifier indisponibilité",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
         try{
             LocalDateTime a=LocalDateTime.parse(start.getText().trim()),b=LocalDateTime.parse(end.getText().trim());
             if(!b.isAfter(a))throw new IllegalArgumentException("La fin doit être après le début.");
-            transactionManager.execute(()->{
-                validateDoctor(principal.id());
-                try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"SELECT COUNT(*) FROM rdv WHERE id_medecin=? AND statut IN ('PLANIFIE','CONFIRME','ARRIVE','EN_COURS') AND debut<? AND fin>?",false,principal.id(),b,a);ResultSet rs=ps.executeQuery()){
-                    rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Cette période chevauche un rendez-vous actif.");
-                }
-                String exclusion=id==0?"":" AND id_indisponibilite<>?";
-                try(PreparedStatement ps=connection.prepareStatement("SELECT COUNT(*) FROM indisponibilites WHERE id_medecin=? AND actif=TRUE AND debut<? AND fin>?"+exclusion)){
-                    ps.setLong(1,principal.id());ps.setObject(2,b);ps.setObject(3,a);if(id!=0)ps.setLong(4,id);
-                    try(ResultSet rs=ps.executeQuery()){rs.next();if(rs.getInt(1)>0)throw new IllegalArgumentException("Cette période chevauche une autre indisponibilité.");}
-                }
-                String sql=id==0?"INSERT INTO indisponibilites(id_medecin,debut,fin,motif,actif) VALUES(?,?,?,?,TRUE)":"UPDATE indisponibilites SET debut=?,fin=?,motif=? WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE";
-                try(PreparedStatement ps=connection.prepareStatement(sql)){
-                    if(id==0){ps.setLong(1,principal.id());ps.setObject(2,a);ps.setObject(3,b);ps.setString(4,reason.getText().trim());}
-                    else{ps.setObject(1,a);ps.setObject(2,b);ps.setString(3,reason.getText().trim());ps.setLong(4,id);ps.setLong(5,principal.id());}
-                    if(ps.executeUpdate()==0&&id!=0)throw new IllegalArgumentException("Indisponibilité introuvable ou inactive.");
-                }
-                return null;
-            });
+            IndisponibiliteRequest request=new IndisponibiliteRequest(principal.id(),a,b,reason.getText().trim());
+            if(id==0)agendaController.addUnavailability(request);
+            else agendaController.updateUnavailability(id,request);
             refreshAbsences();
-        }catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Enregistrement impossible":ex.getMessage());}
+        }catch(DateTimeParseException ex){Alert.error(this,"Date invalide. Utilisez le format AAAA-MM-JJTHH:MM.");}
+        catch(Exception ex){
+            String message=ex.getMessage()==null?"Enregistrement impossible":ex.getMessage();
+            Alert.error(this,message);
+            if(message.contains("Des rendez-vous actifs occupent ce créneau.")){
+                try{
+                    showAffectedAppointments(LocalDateTime.parse(start.getText().trim()),LocalDateTime.parse(end.getText().trim()));
+                }catch(RuntimeException ignored){ }
+            }
+        }
     }
 
     private void editSelectedAbsence(){int row=absenceTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez une indisponibilité.");return;}editAbsence(Long.parseLong(absenceModel.getValueAt(absenceTable.convertRowIndexToModel(row),0).toString()));}
     private void deleteSelectedAbsence(){
-        if(principal.role()!=RoleType.MEDECIN||!canUseAgenda())return;
+        if(!isDoctor()||!canUseAgenda())return;
         int row=absenceTable.getSelectedRow();if(row<0){Alert.error(this,"Sélectionnez une indisponibilité.");return;}
         long id=Long.parseLong(absenceModel.getValueAt(absenceTable.convertRowIndexToModel(row),0).toString());
         if(!Alert.confirm(this,"Désactiver cette indisponibilité ?"))return;
         try{
-            transactionManager.execute(()->{
-                try(PreparedStatement ps=JdbcUtil.prepareStatement(connection,"UPDATE indisponibilites SET actif=FALSE WHERE id_indisponibilite=? AND id_medecin=? AND actif=TRUE",false,id,principal.id())){
-                    if(ps.executeUpdate()==0)throw new IllegalArgumentException("Indisponibilité introuvable ou déjà inactive.");
-                }
-                return null;
-            });
+            agendaController.cancelUnavailability(id,principal.id());
             refreshAbsences();
         }catch(Exception ex){Alert.error(this,ex.getMessage()==null?"Désactivation impossible":ex.getMessage());}
     }
 
-    private String selectedId(JComboBox<String> combo){if(principal.role()==RoleType.MEDECIN)return null;String value=(String)combo.getSelectedItem();return value==null||value.startsWith("Tous")?null:value.substring(0,value.indexOf(' '));}
+    private String selectedId(JComboBox<String> combo){if(isDoctor()&&!isSecretary())return null;String value=(String)combo.getSelectedItem();return value==null||value.startsWith("Tous")?null:value.substring(0,value.indexOf(' '));}
     private long parseComboId(JComboBox<String> combo){String value=(String)combo.getSelectedItem();if(value==null)throw new IllegalArgumentException("Une sélection est obligatoire.");return Long.parseLong(value.substring(0,value.indexOf(' ')));}
     private boolean selectComboId(JComboBox<String> combo,long id){for(int i=0;i<combo.getItemCount();i++)if(combo.getItemAt(i).startsWith(id+" ")){combo.setSelectedIndex(i);return true;}return false;}
     private void showError(String message,Exception ex){Alert.error(this,message+": "+(ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage()));}
