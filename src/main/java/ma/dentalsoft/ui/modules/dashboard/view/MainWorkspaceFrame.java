@@ -99,7 +99,7 @@ public class MainWorkspaceFrame extends JFrame {
         addActionIf("USER_MANAGE", "Comptes", () -> AdministrationDialogs.users(this), rightPanel);
         addActionIf("CABINET_MANAGE", "Cabinet", () -> AdministrationDialogs.cabinet(this), rightPanel);
         addActionIf("EXPENSE_MANAGE", "Charges", () -> AdministrationDialogs.charges(this), rightPanel);
-        addActionIf("BILLING_READ", "Finances", () -> AdministrationDialogs.report(this), rightPanel);
+        if (principal.role() == RoleType.MEDECIN) addActionIf("BILLING_READ", "Finances", () -> AdministrationDialogs.report(this), rightPanel);
 
         userProfileBtn = Theme.secondaryButton("👤 " + principal.getNomComplet() + " (" + roleNames() + ")");
         userProfileBtn.addActionListener(e -> {
