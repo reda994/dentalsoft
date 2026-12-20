@@ -16,6 +16,7 @@ import ma.dentalsoft.domain.patient.Antecedent;
 import ma.dentalsoft.domain.patient.DossierAntecedent;
 import ma.dentalsoft.config.SessionManager;
 import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
+import ma.dentalsoft.ui.modules.clinical.ClinicalLauncher;
 import ma.dentalsoft.ui.modules.patient.model.PatientTableModel;
 import ma.dentalsoft.ui.view.palette.Theme;
 
@@ -63,7 +64,7 @@ public final class PatientManagementPanel extends JPanel {
         JPanel north=new JPanel(new BorderLayout(8,12));north.setOpaque(false);north.add(heading,BorderLayout.NORTH);north.add(tools,BorderLayout.CENTER);add(north,BorderLayout.NORTH);
         table.setRowHeight(28);table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);add(new JScrollPane(table),BorderLayout.CENTER);
         JPanel pager=new JPanel(new FlowLayout(FlowLayout.CENTER,8,0));pager.setOpaque(false);previousPage.addActionListener(e->{if(page>0){page--;reload();}});nextPage.addActionListener(e->{page++;reload();});pager.add(previousPage);pager.add(pageStatus);pager.add(nextPage);
-        JPanel actions=new JPanel(new BorderLayout());actions.setOpaque(false);JPanel recordActions=new JPanel(new FlowLayout(FlowLayout.RIGHT));recordActions.setOpaque(false);JButton details=Theme.secondaryButton("Consulter / modifier");details.addActionListener(e->editPatient());recordActions.add(details);JButton antecedents=Theme.secondaryButton("Dossier médical");antecedents.addActionListener(e->manageAntecedents());antecedents.setVisible(SessionManager.hasPrivilege("CLINICAL_READ"));recordActions.add(antecedents);JButton archive=Theme.secondaryButton("Archiver / restaurer");archive.addActionListener(e->toggleArchive());archive.setVisible(SessionManager.hasPrivilege("PATIENT_ARCHIVE"));recordActions.add(archive);actions.add(pager,BorderLayout.CENTER);actions.add(recordActions,BorderLayout.EAST);add(actions,BorderLayout.SOUTH);reload();
+        JPanel actions=new JPanel(new BorderLayout());actions.setOpaque(false);JPanel recordActions=new JPanel(new FlowLayout(FlowLayout.RIGHT));recordActions.setOpaque(false);JButton details=Theme.secondaryButton("Consulter / modifier");details.addActionListener(e->editPatient());recordActions.add(details);JButton antecedents=Theme.secondaryButton("Dossier médical");antecedents.addActionListener(e->manageAntecedents());antecedents.setVisible(SessionManager.hasPrivilege("CLINICAL_READ"));recordActions.add(antecedents);JButton actStatistics=Theme.secondaryButton("Statistiques des actes");actStatistics.addActionListener(e->showActStatisticsForSelectedPatient(actStatistics));actStatistics.setVisible(SessionManager.hasPrivilege("CLINICAL_READ"));recordActions.add(actStatistics);JButton archive=Theme.secondaryButton("Archiver / restaurer");archive.addActionListener(e->toggleArchive());archive.setVisible(SessionManager.hasPrivilege("PATIENT_ARCHIVE"));recordActions.add(archive);actions.add(pager,BorderLayout.CENTER);actions.add(recordActions,BorderLayout.EAST);add(actions,BorderLayout.SOUTH);reload();
     }
     private void reload(){
         PatientSortField selectedSort=(PatientSortField)sortField.getSelectedItem();SortDirection selectedDirection=(SortDirection)sortDirection.getSelectedItem();
@@ -193,6 +194,20 @@ public final class PatientManagementPanel extends JPanel {
     }
     private void setDatabaseControlsEnabled(boolean enabled){
         search.setEnabled(enabled);showArchived.setEnabled(enabled);sortField.setEnabled(enabled);sortDirection.setEnabled(enabled);table.setEnabled(enabled);previousPage.setEnabled(enabled&&page>0);nextPage.setEnabled(enabled);
+    }
+    private void showActStatisticsForSelectedPatient(JButton source){
+        int row=table.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Sélectionnez un patient.");return;}
+        PatientSummaryDto patient=model.getPatientAt(table.convertRowIndexToModel(row));
+        source.setEnabled(false);
+        new SwingWorker<ma.dentalsoft.dto.patient.response.DossierMedicalDto,Void>(){
+            @Override protected ma.dentalsoft.dto.patient.response.DossierMedicalDto doInBackground(){return controller.getDossier(patient.id());}
+            @Override protected void done(){
+                source.setEnabled(true);
+                try{var dossier=get();ClinicalLauncher.showActStatistics(PatientManagementPanel.this,SessionManager.getSession(),dossier.id());}
+                catch(InterruptedException ex){Thread.currentThread().interrupt();error(ex);}
+                catch(java.util.concurrent.ExecutionException ex){Throwable cause=ex.getCause();error(new IllegalStateException(cause==null?ex.getMessage():cause.getMessage(),cause));}
+            }
+        }.execute();
     }
     private void error(Exception ex){String message=ex.getMessage()==null?"Opération impossible":ex.getMessage();JOptionPane.showMessageDialog(this,message,"Patients",JOptionPane.ERROR_MESSAGE);}
 }

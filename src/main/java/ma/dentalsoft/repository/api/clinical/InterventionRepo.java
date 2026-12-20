@@ -17,5 +17,9 @@ public interface InterventionRepo {
 
     boolean deleteById(Long id);
 
+    /** Statistics for validated consultations across all patient records. */
     List<ActeCategoryStatisticDTO> statisticsByActCategory();
+
+    /** Statistics for validated consultations belonging to one medical record. */
+    List<ActeCategoryStatisticDTO> statisticsByActCategoryForDossier(Long idDossier);
 }

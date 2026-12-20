@@ -32,6 +32,7 @@ public final class PatientControllerImpl implements PatientController {
     @Override public DossierMedicalDto dossierReference(long patientId){return patients.getDossier(patientId);}
     @Override public PatientDetailsDto create(PatientCreateRequest request){return registration.register(request);}
     @Override public PatientDetailsDto findById(long patientId){return patients.findById(patientId);}
+    @Override public DossierMedicalDto getDossier(long patientId){return patients.getDossier(patientId);}
     @Override public PatientDetailsDto update(long patientId,PatientUpdateRequest request){return patients.update(patientId,request);}
     @Override public void archive(long patientId){patients.archive(patientId);}
     @Override public void unarchive(long patientId){patients.unarchive(patientId);}

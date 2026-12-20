@@ -22,6 +22,7 @@ public interface PatientController {
     DossierMedicalDto dossierReference(long patientId);
     PatientDetailsDto create(PatientCreateRequest request);
     PatientDetailsDto findById(long patientId);
+    DossierMedicalDto getDossier(long patientId);
     PatientDetailsDto update(long patientId, PatientUpdateRequest request);
     void archive(long patientId);
     void unarchive(long patientId);

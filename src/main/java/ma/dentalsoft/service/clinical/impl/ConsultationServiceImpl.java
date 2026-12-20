@@ -48,9 +48,8 @@ public class ConsultationServiceImpl implements ConsultationService {
                 var rdv = agendaService.findById(dto.idRdv());
                 if (!dto.idDossier().equals(rdv.dossierId()) || !doctor.id().equals(rdv.medecinId()))
                     throw new ServiceException("Le rendez-vous doit appartenir au dossier et au médecin connectés");
-                if (rdv.statut() != StatutRdv.ARRIVE && rdv.statut() != StatutRdv.EN_COURS)
-                    throw new ServiceException("Le rendez-vous doit être marqué ARRIVE avant la consultation");
-                agendaService.transition(dto.idRdv(), StatutRdv.EN_COURS);
+                if (rdv.statut() != StatutRdv.EN_COURS)
+                    throw new ServiceException("Le rendez-vous doit d’abord être démarré dans l’agenda avant la consultation");
             }
             return toDto(consultationRepo.save(consultation));
         });

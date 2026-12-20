@@ -27,6 +27,7 @@ public class ClinicalWorkspaceFrame extends JFrame {
     private final JTable interventionTable = new JTable(interventionModel);
     private final DefaultTableModel statisticModel = model("Categorie", "Nombre interventions", "Quantite totale", "Montant total");
     private final JTable statisticTable = new JTable(statisticModel);
+    private final JTextField statisticsDossierId = field();
     private final JTextField acteLibelle = field();
     private final JTextField acteCategorie = field();
     private final JTextField actePrix = field();
@@ -263,11 +264,25 @@ public class ClinicalWorkspaceFrame extends JFrame {
         panel.setBorder(new EmptyBorder(14, 4, 4, 4));
         styleTable(statisticTable);
         panel.add(new JScrollPane(statisticTable), BorderLayout.CENTER);
-        JButton refresh = Theme.secondaryButton("Actualiser");
-        refresh.addActionListener(event -> controller.refreshActStatistics());
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         controls.setOpaque(false);
-        controls.add(refresh);
+        controls.add(label("ID dossier médical"));
+        controls.add(statisticsDossierId);
+        JButton dossier = Theme.primaryButton("Statistiques du dossier");
+        dossier.addActionListener(event -> {
+            try {
+                controller.refreshActStatisticsForDossier(parseRequiredId(statisticsDossierId.getText(), "ID dossier"));
+            } catch (RuntimeException ex) {
+                showMessage(ex.getMessage());
+            }
+        });
+        controls.add(dossier);
+        JButton dashboard = Theme.secondaryButton("Tableau de bord global");
+        dashboard.addActionListener(event -> {
+            statisticsDossierId.setText("");
+            controller.refreshActStatistics();
+        });
+        controls.add(dashboard);
         panel.add(controls, BorderLayout.SOUTH);
         return panel;
     }
