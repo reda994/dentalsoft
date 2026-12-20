@@ -11,14 +11,30 @@ public final class AntecedentRepoImpl implements AntecedentRepo {
     private final Connection connection;
     public AntecedentRepoImpl(Connection connection){this.connection=connection;}
     @Override public List<Antecedent> findActiveCatalog(){
-        String sql="SELECT id_antecedent,code,type,libelle,description,priorite,actif FROM antecedents WHERE actif=TRUE ORDER BY type,libelle";
+        String sql="SELECT id_antecedent,code,type,libelle,description,priorite,actif FROM antecedents WHERE actif=TRUE ORDER BY FIELD(priorite,'CRITIQUE','ELEVEE','MOYENNE','FAIBLE'),type,libelle";
         try(PreparedStatement ps=connection.prepareStatement(sql);ResultSet rs=ps.executeQuery()){List<Antecedent> out=new ArrayList<>();while(rs.next())out.add(new Antecedent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getBoolean(7)));return out;}
         catch(SQLException e){throw JdbcUtil.dataAccessException("Erreur de lecture des antécédents",e);}
     }
     @Override public List<Antecedent> findCatalogIncludingInactive(){
-        String sql="SELECT id_antecedent,code,type,libelle,description,priorite,actif FROM antecedents ORDER BY type,libelle";
+        String sql="SELECT id_antecedent,code,type,libelle,description,priorite,actif FROM antecedents ORDER BY FIELD(priorite,'CRITIQUE','ELEVEE','MOYENNE','FAIBLE'),type,libelle";
         try(PreparedStatement ps=connection.prepareStatement(sql);ResultSet rs=ps.executeQuery()){List<Antecedent> out=new ArrayList<>();while(rs.next())out.add(new Antecedent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getBoolean(7)));return out;}
         catch(SQLException e){throw JdbcUtil.dataAccessException("Erreur de lecture du référentiel des antécédents",e);}
+    }
+    @Override public Antecedent saveCatalog(Antecedent a){
+        String sql=a.id()==null
+                ? "INSERT INTO antecedents(code,type,libelle,description,priorite,actif) VALUES(?,?,?,?,?,TRUE)"
+                : "UPDATE antecedents SET code=?,type=?,libelle=?,description=?,priorite=? WHERE id_antecedent=?";
+        try(PreparedStatement ps=a.id()==null?connection.prepareStatement(sql,Statement.RETURN_GENERATED_KEYS):connection.prepareStatement(sql)){
+            ps.setString(1,a.code());ps.setString(2,a.type());ps.setString(3,a.libelle());ps.setString(4,a.description());ps.setString(5,a.priorite());
+            if(a.id()!=null){ps.setLong(6,a.id());if(ps.executeUpdate()!=1)throw new ma.dentalsoft.shared.RepositoryException("Antécédent introuvable");return findById(a.id());}
+            if(ps.executeUpdate()!=1)throw new ma.dentalsoft.shared.RepositoryException("Antécédent non créé");
+            try(ResultSet keys=ps.getGeneratedKeys()){if(!keys.next())throw new ma.dentalsoft.shared.RepositoryException("Identifiant d’antécédent non retourné");return findById(keys.getLong(1));}
+        }catch(SQLException e){throw JdbcUtil.dataAccessException("Erreur d’enregistrement du catalogue d’antécédents",e);}
+    }
+    private Antecedent findById(long id){
+        String sql="SELECT id_antecedent,code,type,libelle,description,priorite,actif FROM antecedents WHERE id_antecedent=?";
+        try(PreparedStatement ps=connection.prepareStatement(sql)){ps.setLong(1,id);try(ResultSet rs=ps.executeQuery()){if(!rs.next())return null;return new Antecedent(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getBoolean(7));}}
+        catch(SQLException e){throw JdbcUtil.dataAccessException("Erreur de lecture de l’antécédent",e);}
     }
     @Override public boolean isActiveCatalogItem(long antecedentId){
         try(PreparedStatement ps=connection.prepareStatement("SELECT 1 FROM antecedents WHERE id_antecedent=? AND actif=TRUE FOR UPDATE")){ps.setLong(1,antecedentId);try(ResultSet rs=ps.executeQuery()){return rs.next();}}

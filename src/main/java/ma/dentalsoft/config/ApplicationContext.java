@@ -1,3 +1,5 @@
+
+//had fichier prepare les composont et cree leur relation
 package ma.dentalsoft.config;
 
 import ma.dentalsoft.service.billing.api.GestionFacturation;
