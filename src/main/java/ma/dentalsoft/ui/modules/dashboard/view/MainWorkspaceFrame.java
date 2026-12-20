@@ -22,6 +22,7 @@ import ma.dentalsoft.ui.modules.agenda.controller.api.AgendaController;
 import ma.dentalsoft.ui.modules.authentication.controller.api.LoginController;
 import ma.dentalsoft.ui.modules.authentication.view.UserProfileDialog;
 import ma.dentalsoft.ui.modules.clinical.ClinicalLauncher;
+import ma.dentalsoft.ui.modules.clinical.DocumentationLauncher;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
 import ma.dentalsoft.ui.modules.administration.view.AdministrationDialogs;
@@ -120,7 +121,7 @@ public class MainWorkspaceFrame extends JFrame {
             JButton facturation = Theme.secondaryButton("Facturation");
             facturation.addActionListener(e -> {
                 var service = ApplicationContext.getInstance().getBean(GestionFacturation.class);
-                new FacturationDialog(this, service, principal.privileges().contains("BILLING_WRITE")).setVisible(true);
+                new FacturationDialog(this, service, principal.privileges().contains("BILLING_WRITE"), patientController).setVisible(true);
             });
             rightPanel.add(facturation);
         }
@@ -129,6 +130,9 @@ public class MainWorkspaceFrame extends JFrame {
             JButton clinicalButton = Theme.secondaryButton("Module clinique");
             clinicalButton.addActionListener(e -> ClinicalLauncher.open(principal));
             rightPanel.add(clinicalButton);
+            JButton documentsButton = Theme.secondaryButton("Documents médicaux");
+            documentsButton.addActionListener(e -> DocumentationLauncher.open(principal));
+            rightPanel.add(documentsButton);
         }
         if (principal.role() == RoleType.MEDECIN && principal.privileges() != null
                 && principal.privileges().contains("CLINICAL_READ")) {

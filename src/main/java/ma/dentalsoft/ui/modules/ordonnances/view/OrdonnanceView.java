@@ -8,6 +8,8 @@ import ma.dentalsoft.domain.printing.PrintDocument;
 import ma.dentalsoft.ui.modules.ordonnances.controller.api.OrdonnanceController;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.printing.HtmlPrintEngine;
+import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
+import ma.dentalsoft.ui.view.patient.PatientConsultationPicker;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -21,7 +23,7 @@ public class OrdonnanceView extends JPanel {
 
     private final OrdonnanceController controller;
     private final HtmlPrintEngine printEngine = new HtmlPrintEngine();
-    private final JTextField consultationIdField = new JTextField(8);
+    private final PatientConsultationPicker patientConsultationPicker;
     private final JComboBox<Medicament> medicamentCombo = new JComboBox<>();
     private final JSpinner quantiteSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
     private final JTextField frequenceField = new JTextField(16);
@@ -44,8 +46,9 @@ public class OrdonnanceView extends JPanel {
     private Long selectedOrdonnanceId;
     private OrdonnanceStatut selectedStatut;
 
-    public OrdonnanceView(OrdonnanceController controller) {
+    public OrdonnanceView(OrdonnanceController controller, PatientController patients) {
         this.controller = controller;
+        this.patientConsultationPicker = new PatientConsultationPicker(patients, controller::findValidatedConsultationsForPatient);
         setLayout(new BorderLayout(14, 14));
         setBackground(Theme.BACKGROUND);
         setBorder(new EmptyBorder(18, 18, 18, 18));
@@ -69,12 +72,11 @@ public class OrdonnanceView extends JPanel {
     }
 
     private JPanel buildCreatePanel() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
         panel.setBackground(Theme.SURFACE);
         panel.setBorder(Theme.cardBorder());
-        panel.add(new JLabel("ID consultation :"));
-        panel.add(consultationIdField);
-        panel.add(createButton);
+        panel.add(patientConsultationPicker, BorderLayout.CENTER);
+        panel.add(createButton, BorderLayout.EAST);
         return panel;
     }
 
@@ -200,15 +202,15 @@ public class OrdonnanceView extends JPanel {
     }
 
     private void createDraft() {
-        Long consultationId;
-        try { consultationId = Long.parseLong(consultationIdField.getText().trim()); }
-        catch (NumberFormatException e) { showError("Saisissez un identifiant de consultation valide"); return; }
+        Long patientId = patientConsultationPicker.selectedPatientId();
+        Long consultationId = patientConsultationPicker.selectedConsultationId();
+        if (patientId == null || consultationId == null) { showError("Sélectionnez un patient et une consultation validée."); return; }
         setBusy(true);
         new SwingWorker<Ordonnance, Void>() {
-            @Override protected Ordonnance doInBackground() { return controller.createDraft(consultationId); }
+            @Override protected Ordonnance doInBackground() { return controller.createDraftForPatient(patientId, consultationId); }
             @Override protected void done() {
                 setBusy(false);
-                try { get(); consultationIdField.setText(""); loadInitialData(); }
+                try { get(); loadInitialData(); }
                 catch (Exception e) { showError(e); }
             }
         }.execute();

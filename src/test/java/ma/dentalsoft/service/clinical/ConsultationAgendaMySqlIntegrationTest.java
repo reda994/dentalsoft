@@ -44,9 +44,12 @@ class ConsultationAgendaMySqlIntegrationTest {
     @Test
     void createsConsultationAfterAgendaStartsAppointmentAndCountsItsActStatistics() throws Exception {
         Properties properties = new Properties();
-        Path config = Files.exists(Path.of("src/main/resources/application.properties"))
-                ? Path.of("src/main/resources/application.properties") : Path.of("application.properties");
-        try (InputStream input = Files.newInputStream(config)) { properties.load(input); }
+        String testUrl = System.getProperty("jdbc.test.url");
+        assumeTrue(testUrl != null && testUrl.matches("(?i)^jdbc:mysql://[^/]+/[^?]*_test(?:\\?.*)?$"),
+                "Configure jdbc.test.url to an explicitly disposable MySQL database ending in _test");
+        properties.setProperty("jdbc.url", testUrl);
+        properties.setProperty("jdbc.user", System.getProperty("jdbc.test.user", ""));
+        properties.setProperty("jdbc.password", System.getProperty("jdbc.test.password", ""));
 
         try (Connection connection = DriverManager.getConnection(properties.getProperty("jdbc.url"),
                 properties.getProperty("jdbc.user"), properties.getProperty("jdbc.password"))) {

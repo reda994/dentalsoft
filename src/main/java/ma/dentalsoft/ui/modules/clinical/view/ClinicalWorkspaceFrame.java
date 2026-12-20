@@ -4,6 +4,8 @@ import ma.dentalsoft.dto.clinical.ActeDTO;
 import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.dto.clinical.InterventionDTO;
 import ma.dentalsoft.dto.clinical.ActeCategoryStatisticDTO;
+import ma.dentalsoft.dto.patient.response.PatientPageDto;
+import ma.dentalsoft.dto.patient.response.PatientSummaryDto;
 import ma.dentalsoft.ui.modules.clinical.controller.ClinicalController;
 import ma.dentalsoft.ui.view.palette.Theme;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
@@ -33,6 +35,7 @@ public class ClinicalWorkspaceFrame extends JFrame {
     private final JTextField actePrix = field();
     private final JCheckBox acteActif = new JCheckBox("Actif", true);
     private final JTextField dossierId = field();
+    private final JComboBox<PatientChoice> patientChoice = new JComboBox<>();
     private final JTextField rdvId = field();
     private final JTextArea observation = new JTextArea(3, 30);
     private final JComboBox<ConsultationChoice> consultationChoice = new JComboBox<>();
@@ -158,7 +161,7 @@ public class ClinicalWorkspaceFrame extends JFrame {
 
         JPanel form = card(new GridBagLayout());
         GridBagConstraints c = constraints();
-        addField(form, c, 0, "ID dossier médical", dossierId);
+        addField(form, c, 0, "Patient", patientChoice);
         addField(form, c, 1, "ID RDV (facultatif)", rdvId);
         observation.setLineWrap(true);
         observation.setWrapStyleWord(true);
@@ -179,7 +182,9 @@ public class ClinicalWorkspaceFrame extends JFrame {
         JButton create = Theme.primaryButton("Créer brouillon");
         create.addActionListener(event -> {
             try {
-                controller.createConsultation(parseRequiredId(dossierId.getText(), "ID dossier"),
+                PatientChoice selected = (PatientChoice) patientChoice.getSelectedItem();
+                if (selected == null) { showMessage("Sélectionnez un patient."); return; }
+                controller.createConsultationForPatient(selected.patient().id(),
                         parseOptionalId(rdvId.getText(), "ID RDV"), observation.getText());
             } catch (RuntimeException ex) {
                 showMessage(ex.getMessage());
@@ -198,10 +203,13 @@ public class ClinicalWorkspaceFrame extends JFrame {
         });
         JButton refresh = Theme.secondaryButton("Actualiser");
         refresh.addActionListener(event -> refreshConsultationsButton());
+        JButton refreshPatients = Theme.secondaryButton("Actualiser les patients");
+        refreshPatients.addActionListener(event -> controller.refreshPatients());
         buttons.add(create);
         buttons.add(update);
         buttons.add(validate);
         buttons.add(refresh);
+        buttons.add(refreshPatients);
         c.gridx = 0;
         c.gridy = 3;
         c.gridwidth = 2;
@@ -443,6 +451,19 @@ public class ClinicalWorkspaceFrame extends JFrame {
         refreshSelectedInterventions();
     }
 
+    public void showPatients(PatientPageDto page) {
+        Long previousId = patientChoice.getSelectedItem() instanceof PatientChoice current
+                ? current.patient().id() : null;
+        patientChoice.removeAllItems();
+        for (PatientSummaryDto patient : page.elements()) {
+            if (patient.archive()) continue;
+            PatientChoice choice = new PatientChoice(patient);
+            patientChoice.addItem(choice);
+            if (previousId != null && previousId.equals(patient.id())) patientChoice.setSelectedItem(choice);
+        }
+        if (patientChoice.getItemCount() == 0) showMessage("Aucun patient actif disponible.");
+    }
+
     public void showInterventions(List<InterventionDTO> values, BigDecimal total) {
         interventions = List.copyOf(values);
         interventionModel.setRowCount(0);
@@ -545,6 +566,12 @@ public class ClinicalWorkspaceFrame extends JFrame {
         @Override
         public String toString() {
             return "Consultation #" + id + " — dossier " + dossierId + " (" + statut + ")";
+        }
+    }
+
+    private record PatientChoice(PatientSummaryDto patient) {
+        @Override public String toString() {
+            return patient.id() + " — " + patient.prenom() + " " + patient.nom();
         }
     }
 

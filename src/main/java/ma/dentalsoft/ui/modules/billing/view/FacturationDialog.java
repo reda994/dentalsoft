@@ -5,6 +5,10 @@ import ma.dentalsoft.domain.billing.Paiement;
 import ma.dentalsoft.service.billing.api.GestionFacturation;
 import ma.dentalsoft.service.shared.exception.ServiceException;
 import ma.dentalsoft.ui.view.palette.Theme;
+import ma.dentalsoft.dto.patient.request.PatientSortField;
+import ma.dentalsoft.dto.patient.request.SortDirection;
+import ma.dentalsoft.dto.patient.response.PatientSummaryDto;
+import ma.dentalsoft.ui.modules.patient.controller.api.PatientController;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -23,20 +27,21 @@ public final class FacturationDialog extends JDialog {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable table = new JTable(modele);
-    private final JTextField patient = new JTextField(8);
+    private final JComboBox<PatientChoice> patient = new JComboBox<>();
     private final JCheckBox impayees = new JCheckBox("Impayées");
     private final JLabel statut = new JLabel(" ");
     private final JPanel commandes = new JPanel(new GridLayout(0, 4, 6, 6));
     private List<FactureEnregistree> factures = List.of();
     private int page;
 
-    public FacturationDialog(JFrame parent, GestionFacturation service, boolean peutModifier) {
+    public FacturationDialog(JFrame parent, GestionFacturation service, boolean peutModifier,
+                             PatientController patients) {
         super(parent, "Facturation", true);
         this.service = service;
         var panneau = new JPanel(new BorderLayout(8, 8));
         panneau.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         var filtre = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        filtre.add(new JLabel("Identifiant patient"));
+        filtre.add(new JLabel("Patient"));
         filtre.add(patient);
         filtre.add(impayees);
         var actualiser = Theme.secondaryButton("Rechercher");
@@ -68,6 +73,24 @@ public final class FacturationDialog extends JDialog {
         setSize(960, 490);
         setLocationRelativeTo(parent);
         charger(0);
+        chargerPatients(patients);
+    }
+
+    private void chargerPatients(PatientController patients) {
+        new SwingWorker<List<PatientSummaryDto>, Void>() {
+            @Override protected List<PatientSummaryDto> doInBackground() {
+                return patients.search("", false, 0, 200, PatientSortField.NOM, SortDirection.ASC).elements();
+            }
+            @Override protected void done() {
+                try {
+                    patient.addItem(new PatientChoice(null));
+                    for (PatientSummaryDto value : get()) patient.addItem(new PatientChoice(value));
+                    charger(0);
+                } catch (Exception ex) {
+                    erreur("Impossible de charger les patients : " + ex.getMessage());
+                }
+            }
+        }.execute();
     }
 
     private void ajouter(String titre, Runnable action) {
@@ -82,7 +105,8 @@ public final class FacturationDialog extends JDialog {
     private void charger(int numeroPage) {
         if (!table.isEnabled()) return;
         try {
-            Long filtre = patient.getText().isBlank() ? null : identifiant(patient.getText());
+            PatientChoice selected = (PatientChoice) patient.getSelectedItem();
+            Long filtre = selected == null || selected.patient() == null ? null : selected.patient().id();
             boolean filtreImpayees = impayees.isSelected();
             traiter(() -> service.lister(filtre, filtreImpayees, numeroPage), resultat -> {
                 page = numeroPage;
@@ -146,7 +170,8 @@ public final class FacturationDialog extends JDialog {
     }
 
     private void situation() {
-        long id = patient.getText().isBlank() ? selection().idPatient() : identifiant(patient.getText());
+        PatientChoice selected = (PatientChoice) patient.getSelectedItem();
+        long id = selected == null || selected.patient() == null ? selection().idPatient() : selected.patient().id();
         traiter(() -> service.getSituation(id), resultat ->
                 JOptionPane.showMessageDialog(this, "Facturé : " + resultat.facture() + " MAD\nPayé : "
                         + resultat.paye() + " MAD\nReste à payer : " + resultat.reste() + " MAD\n"
@@ -207,6 +232,10 @@ public final class FacturationDialog extends JDialog {
             if (id > 0) return id;
         } catch (NumberFormatException ignored) {}
         throw new IllegalArgumentException("Saisissez un identifiant numérique positif.");
+    }
+
+    private record PatientChoice(PatientSummaryDto patient) {
+        @Override public String toString() { return patient == null ? "Tous les patients" : patient.id() + " — " + patient.prenom() + " " + patient.nom(); }
     }
 
     private <T> void traiter(Callable<T> operation, Consumer<T> afficher) {

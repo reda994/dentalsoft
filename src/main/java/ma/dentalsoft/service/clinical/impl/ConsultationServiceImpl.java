@@ -48,8 +48,11 @@ public class ConsultationServiceImpl implements ConsultationService {
                 var rdv = agendaService.findById(dto.idRdv());
                 if (!dto.idDossier().equals(rdv.dossierId()) || !doctor.id().equals(rdv.medecinId()))
                     throw new ServiceException("Le rendez-vous doit appartenir au dossier et au médecin connectés");
-                if (rdv.statut() != StatutRdv.EN_COURS)
+                if (rdv.statut() == StatutRdv.ARRIVE) {
+                    agendaService.startConsultation(dto.idRdv());
+                } else if (rdv.statut() != StatutRdv.EN_COURS) {
                     throw new ServiceException("Le rendez-vous doit d’abord être démarré dans l’agenda avant la consultation");
+                }
             }
             return toDto(consultationRepo.save(consultation));
         });
@@ -98,6 +101,15 @@ public class ConsultationServiceImpl implements ConsultationService {
     public List<ConsultationDTO> findValidated() {
         ClinicalAccess.require("CLINICAL_READ");
         return consultationRepo.findValidated().stream().map(ConsultationServiceImpl::toDto).toList();
+    }
+
+    @Override
+    public List<ConsultationDTO> findValidatedByPatientId(Long patientId) {
+        ClinicalAccess.require("CLINICAL_READ");
+        if (patientId == null || patientId <= 0) throw new ServiceException("Patient invalide");
+        patientService.findNonArchivedById(patientId);
+        return consultationRepo.findValidatedByPatientId(patientId).stream()
+                .map(ConsultationServiceImpl::toDto).toList();
     }
 
     private static void requireEditableBy(Consultation consultation, Long doctorId) {

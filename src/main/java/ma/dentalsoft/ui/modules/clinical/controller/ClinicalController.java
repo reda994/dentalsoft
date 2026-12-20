@@ -4,6 +4,7 @@ import ma.dentalsoft.dto.clinical.ActeDTO;
 import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.dto.clinical.InterventionDTO;
 import ma.dentalsoft.dto.clinical.ActeCategoryStatisticDTO;
+import ma.dentalsoft.dto.patient.response.PatientPageDto;
 import ma.dentalsoft.service.clinical.ClinicalModule;
 import ma.dentalsoft.ui.modules.clinical.view.ClinicalWorkspaceFrame;
 import ma.dentalsoft.ui.view.palette.alert.Alert;
@@ -34,6 +35,7 @@ public class ClinicalController {
         refreshActes();
         refreshConsultations();
         refreshActStatistics();
+        refreshPatients();
     }
 
     public void refreshActes() {
@@ -87,6 +89,12 @@ public class ClinicalController {
         execute(() -> module.consultations().findAll(), view::showConsultations, null);
     }
 
+    public void refreshPatients() {
+        execute(module::selectablePatients, view::showPatients, null);
+    }
+
+    public Long dossierIdForPatient(long patientId) { return module.dossierIdForPatient(patientId); }
+
     public void createConsultation(Long idDossier, Long idRdv, String observation) {
         execute(() -> module.consultations().create(new ConsultationDTO(null, idDossier, null, idRdv,
                         LocalDateTime.now(), observation, "BROUILLON")),
@@ -95,6 +103,17 @@ public class ClinicalController {
                     refreshConsultations();
                 },
                 "Création de la consultation");
+    }
+
+    public void createConsultationForPatient(Long patientId, Long idRdv, String observation) {
+        execute(() -> {
+            Long dossierId = module.dossierIdForPatient(patientId);
+            return module.consultations().create(new ConsultationDTO(null, dossierId, null, idRdv,
+                    LocalDateTime.now(), observation, "BROUILLON"));
+        }, result -> {
+            view.showMessage("Consultation créée pour le patient sélectionné.");
+            refreshConsultations();
+        }, null);
     }
 
     public void updateConsultation(ConsultationDTO consultation) {

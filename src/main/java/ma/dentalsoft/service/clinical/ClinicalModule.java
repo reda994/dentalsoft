@@ -11,6 +11,9 @@ import ma.dentalsoft.service.clinical.impl.ConsultationServiceImpl;
 import ma.dentalsoft.service.clinical.impl.InterventionServiceImpl;
 import ma.dentalsoft.service.clinical.impl.ValidatedConsultationLookup;
 import ma.dentalsoft.service.patient.api.PatientService;
+import ma.dentalsoft.dto.patient.request.PatientSortField;
+import ma.dentalsoft.dto.patient.request.SortDirection;
+import ma.dentalsoft.dto.patient.response.PatientPageDto;
 import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
 import ma.dentalsoft.service.agenda.api.AgendaService;
@@ -23,6 +26,7 @@ public final class ClinicalModule {
     private final ConsultationService consultationService;
     private final InterventionService interventionService;
     private final ConsultationLookup consultationLookup;
+    private final PatientService patientService;
 
     public ClinicalModule(Connection connection, PatientService patientService,
                           AgendaService agendaService, JdbcTransactionManager transactionManager) {
@@ -33,6 +37,7 @@ public final class ClinicalModule {
         var consultationRepo = new ConsultationRepoImpl(connection);
         var interventionRepo = new InterventionRepoImpl(connection);
 
+        this.patientService = patientService;
         acteService = new ActeServiceImpl(acteRepo);
         consultationService = new ConsultationServiceImpl(consultationRepo, patientService, transactionManager, agendaService);
         consultationLookup = new ValidatedConsultationLookup(consultationService);
@@ -44,4 +49,8 @@ public final class ClinicalModule {
     public ConsultationService consultations() { return consultationService; }
     public InterventionService interventions() { return interventionService; }
     public ConsultationLookup consultationLookup() { return consultationLookup; }
+    public PatientPageDto selectablePatients() {
+        return patientService.search("", false, 0, 200, PatientSortField.NOM, SortDirection.ASC);
+    }
+    public Long dossierIdForPatient(long patientId) { return patientService.getDossier(patientId).id(); }
 }

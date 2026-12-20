@@ -28,6 +28,7 @@ public interface AgendaService {
     Rdv create(RdvRequest request);
     Rdv reschedule(long id, RdvRequest request);
     void transition(long id, StatutRdv next);
+    void startConsultation(long id);
     void markArrived(long id);
     List<Indisponibilite> findUnavailabilities(long medecinId, LocalDateTime debut, LocalDateTime fin);
     List<Indisponibilite> findAllUnavailabilities(long medecinId);

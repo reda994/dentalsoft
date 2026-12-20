@@ -4,7 +4,7 @@ Application de bureau Java Swing de gestion d'un cabinet dentaire. La persistanc
 
 ## Prérequis
 
-- JDK 27
+- JDK 21
 - Maven
 - MySQL 8+
 

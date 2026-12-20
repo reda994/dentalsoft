@@ -117,6 +117,22 @@ public class AgendaServiceImpl implements AgendaService {
             return null;
         });
     }
+    @Override public void startConsultation(long id){
+        authorizeDoctorOnly();
+        var principal=SessionManager.getSession();
+        tx.execute(()->{
+            Rdv appointment=rdvs.findByIdForUpdate(id).orElseThrow(()->new ServiceException("Rendez-vous introuvable."));
+            if(!Objects.equals(appointment.medecinId(),principal.id()))
+                throw new ServiceException("Le rendez-vous n'appartient pas au médecin connecté.");
+            if(appointment.statut()!=StatutRdv.ARRIVE)
+                throw new ServiceException("Le rendez-vous doit être marqué comme arrivé.");
+            if(!appointment.debut().toLocalDate().equals(LocalDate.now()))
+                throw new ServiceException("La consultation ne peut démarrer que le jour du rendez-vous.");
+            if(!rdvs.updateStatus(id,StatutRdv.EN_COURS,appointment.arriveeAt()))
+                throw new ServiceException("Impossible de démarrer la consultation.");
+            return null;
+        });
+    }
     @Override public void markArrived(long id){transition(id,StatutRdv.ARRIVE);}
     @Override public List<Indisponibilite> findUnavailabilities(long doctor,LocalDateTime start,LocalDateTime end){authorizeDoctorOnly();requireOwnDoctor(doctor);range(start,end);return indispos.findByPeriod(doctor,start,end);}
     @Override public List<Indisponibilite> findAllUnavailabilities(long doctor){authorizeDoctorOnly();requireOwnDoctor(doctor);return indispos.findAllByDoctor(doctor);}
