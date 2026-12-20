@@ -27,18 +27,26 @@ public final class PatientServiceImpl implements PatientService, PatientRegistra
         return transactions.execute(() -> {
             Patient created=patients.insert(new Patient(null,clean(r.nom()),clean(r.prenom()),r.dateNaissance(),r.sexe(),clean(r.cin()),clean(r.passeport()),clean(r.telephone()),clean(r.email()),clean(r.adresse()),clean(r.profession()),"INCONNU",clean(r.mutuelle()),clean(r.numeroAssurance()),clean(r.contactUrgenceNom()),clean(r.contactUrgenceTelephone()),false,null));
             var principal=SessionManager.getSession();
-            Long doctorId=principal!=null && principal.role()==RoleType.MEDECIN ? principal.id() : null;
+            boolean isDoctor = principal != null && (principal.role() == RoleType.MEDECIN ||
+                    principal.roles() != null && principal.roles().contains(RoleType.MEDECIN));
+            Long doctorId=isDoctor ? principal.id() : null;
             dossiers.insert(created.id(),doctorId);
             return details(created);
         });
     }
     @Override public PatientDetailsDto findById(long id) { require("PATIENT_READ"); Patient p=patients.findById(id); if(p==null) throw new ServiceException("Patient introuvable"); return details(p); }
     @Override public Patient findNonArchivedById(long id) { require("PATIENT_READ"); Patient p=patients.findByIdAndNotArchived(id); if(p==null) throw new ServiceException("Patient introuvable ou archivé"); return p; }
+    @Override public long dossierIdForPatient(long id) { require("PATIENT_READ"); if(patients.findByIdAndNotArchived(id)==null) throw new ServiceException("Patient introuvable ou archivé"); var dossier=dossiers.findByPatientId(id); if(dossier==null) throw new ServiceException("Dossier médical introuvable"); return dossier.id(); }
     @Override public PatientPageDto search(String query,boolean includeArchived,int page,int pageSize,PatientSortField sort,SortDirection direction) {
         require("PATIENT_READ"); if(page<0) throw new ServiceException("Le numéro de page doit être positif ou nul"); if(pageSize<1||pageSize>200) throw new ServiceException("La taille de page doit être comprise entre 1 et 200");
         long total=patients.count(query,includeArchived); long offset=Math.multiplyExact((long)page,pageSize); if(offset>Integer.MAX_VALUE) throw new ServiceException("Page demandée trop grande");
         List<PatientSummaryDto> items=patients.search(query,includeArchived,sort,direction,(int)offset,pageSize).stream().map(p->new PatientSummaryDto(p.id(),p.nom(),p.prenom(),p.dateNaissance(),age(p.dateNaissance()),p.telephone(),p.email(),p.archive())).toList();
         return new PatientPageDto(items,page,pageSize,total,(total+pageSize-1)/pageSize);
+    }
+    @Override public PatientStatisticsDto statistics() {
+        require("PATIENT_READ");
+        var stats = patients.statistics(LocalDate.now());
+        return new PatientStatisticsDto(stats.men(), stats.women(), stats.children(), stats.total(), stats.addedToday());
     }
     @Override public PatientDetailsDto update(long id,PatientUpdateRequest r) {
         require("PATIENT_UPDATE");
@@ -51,7 +59,7 @@ public final class PatientServiceImpl implements PatientService, PatientRegistra
     }
     @Override public void archive(long id) { require("PATIENT_ARCHIVE"); if(patients.findById(id)==null) throw new ServiceException("Patient introuvable"); if(!patients.setArchived(id,true)) throw new ServiceException("Le patient est déjà archivé"); }
     @Override public void unarchive(long id) { require("PATIENT_ARCHIVE"); if(patients.findById(id)==null) throw new ServiceException("Patient introuvable"); if(!patients.setArchived(id,false)) throw new ServiceException("Le patient n'est pas archivé"); }
-    @Override public DossierMedicalDto getDossier(long patientId) { require("CLINICAL_READ"); Patient p=patients.findById(patientId); if(p==null) throw new ServiceException("Patient introuvable"); var d=dossiers.findByPatientId(patientId); if(d==null) throw new ServiceException("Dossier médical introuvable"); return new DossierMedicalDto(d.id(),d.numero(),d.patientId(),d.dateCreation(),d.dateDerniereMiseAJour()); }
+    @Override public DossierMedicalDto getDossier(long patientId) { require("PATIENT_READ"); Patient p=patients.findById(patientId); if(p==null) throw new ServiceException("Patient introuvable"); var d=dossiers.findByPatientId(patientId); if(d==null) throw new ServiceException("Dossier médical introuvable"); return new DossierMedicalDto(d.id(),d.numero(),d.patientId(),d.dateCreation(),d.dateDerniereMiseAJour()); }
     private Patient findUnarchived(long id){Patient p=patients.findByIdAndNotArchived(id);if(p==null)throw new ServiceException("Patient introuvable ou archivé");return p;}
     private static void validate(String nom,String prenom,LocalDate dob){if(nom==null||nom.isBlank())throw new ServiceException("Le nom est obligatoire");if(prenom==null||prenom.isBlank())throw new ServiceException("Le prénom est obligatoire");validateOptional(nom,100,"Nom");validateOptional(prenom,100,"Prénom");if(dob==null)throw new ServiceException("La date de naissance est obligatoire");if(dob.isAfter(LocalDate.now()))throw new ServiceException("La date de naissance ne peut pas être dans le futur");}
     private static void validateOptional(String value,int max,String label){if(value!=null&&value.trim().length()>max)throw new ServiceException(label+" ne peut pas dépasser "+max+" caractères");}

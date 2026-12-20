@@ -7,6 +7,8 @@ import ma.dentalsoft.ui.view.palette.Theme;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.util.List;
 
@@ -15,6 +17,7 @@ public class MedicamentView extends JPanel {
     private final JTextField nomField = new JTextField(24);
     private final JTextField formeField = new JTextField(24);
     private final JTextField principeActifField = new JTextField(24);
+    private final JTextField searchField = new JTextField(24);
     private final DefaultTableModel tableModel = new DefaultTableModel(
             new Object[]{"ID", "Nom", "Forme", "Principe actif", "État"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
@@ -23,13 +26,22 @@ public class MedicamentView extends JPanel {
     private final JButton saveButton = Theme.primaryButton("Ajouter");
     private final JButton deactivateButton = Theme.secondaryButton("Désactiver");
     private Long selectedId;
+    private List<Medicament> loadedMedicaments = List.of();
 
     public MedicamentView(MedicamentController controller) {
         this.controller = controller;
         setLayout(new BorderLayout(16, 16));
         setBorder(new EmptyBorder(20, 20, 20, 20));
         setBackground(Theme.BACKGROUND);
-        add(buildForm(), BorderLayout.NORTH);
+        JPanel top = new JPanel(new BorderLayout(8, 8));
+        top.setOpaque(false);
+        top.add(buildForm(), BorderLayout.NORTH);
+        JPanel search = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        search.setOpaque(false);
+        search.add(new JLabel("Rechercher (nom, forme, principe actif) :"));
+        search.add(searchField);
+        top.add(search, BorderLayout.SOUTH);
+        add(top, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
         add(buildActions(), BorderLayout.SOUTH);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -38,6 +50,11 @@ public class MedicamentView extends JPanel {
         });
         saveButton.addActionListener(event -> save());
         deactivateButton.addActionListener(event -> deactivate());
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent event) { filter(); }
+            public void removeUpdate(DocumentEvent event) { filter(); }
+            public void changedUpdate(DocumentEvent event) { filter(); }
+        });
         load();
     }
 
@@ -85,8 +102,17 @@ public class MedicamentView extends JPanel {
     }
 
     private void display(List<Medicament> medicaments) {
+        loadedMedicaments = List.copyOf(medicaments);
+        filter();
+    }
+
+    private void filter() {
         tableModel.setRowCount(0);
-        for (Medicament medicament : medicaments) {
+        String query = searchField.getText().trim().toLowerCase(java.util.Locale.ROOT);
+        for (Medicament medicament : loadedMedicaments) {
+            String searchable = (medicament.nom() + " " + medicament.forme() + " " + medicament.principeActif())
+                    .toLowerCase(java.util.Locale.ROOT);
+            if (!searchable.contains(query)) continue;
             tableModel.addRow(new Object[]{medicament.id(), medicament.nom(), medicament.forme(),
                     medicament.principeActif(), medicament.actif() ? "Actif" : "Désactivé"});
         }

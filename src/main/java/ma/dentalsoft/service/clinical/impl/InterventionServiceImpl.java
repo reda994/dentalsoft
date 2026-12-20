@@ -113,6 +113,14 @@ public class InterventionServiceImpl implements InterventionService {
         return interventionRepo.statisticsByActCategory();
     }
 
+    @Override
+    public List<ActeCategoryStatisticDTO> statisticsByActCategoryForDossier(Long idDossier) {
+        ClinicalAccess.require("CLINICAL_READ");
+        if (idDossier == null || idDossier <= 0)
+            throw new IllegalArgumentException("Un identifiant de dossier valide est obligatoire");
+        return interventionRepo.statisticsByActCategoryForDossier(idDossier);
+    }
+
     private void requireDraft(Long idConsultation) {
         var consultation = consultationRepo.findById(idConsultation)
                 .orElseThrow(() -> new ServiceException("Consultation introuvable"));

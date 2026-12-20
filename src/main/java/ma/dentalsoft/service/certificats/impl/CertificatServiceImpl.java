@@ -5,6 +5,7 @@ import ma.dentalsoft.domain.certificats.Certificat;
 import ma.dentalsoft.domain.certificats.CertificatStatut;
 import ma.dentalsoft.domain.enums.RoleType;
 import ma.dentalsoft.domain.printing.PrintDocument;
+import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.repository.api.certificats.CertificatRepo;
 import ma.dentalsoft.service.certificats.api.CertificatService;
 import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
@@ -33,6 +34,12 @@ public class CertificatServiceImpl implements CertificatService {
     }
 
     @Override
+    public List<ConsultationDTO> findValidatedConsultationsForPatient(Long patientId) {
+        requireDoctor();
+        return consultationLookup.findValidatedForPatient(patientId);
+    }
+
+    @Override
     public Certificat createDraft(Long consultationId, LocalDate dateDebut, LocalDate dateFin, String motif) {
         requireDoctor();
         if (!consultationLookup.exists(consultationId)) {
@@ -40,6 +47,15 @@ public class CertificatServiceImpl implements CertificatService {
         }
         validatePeriod(dateDebut, dateFin);
         return certificatRepo.createDraft(consultationId, dateDebut, dateFin, cleanMotif(motif));
+    }
+
+    @Override
+    public Certificat createDraftForPatient(Long patientId, Long consultationId, LocalDate dateDebut,
+                                            LocalDate dateFin, String motif) {
+        requireDoctor();
+        if (!consultationLookup.belongsToPatientAndIsValidated(consultationId, patientId))
+            throw new ServiceException("La consultation sélectionnée n'appartient pas au patient ou n'est pas validée");
+        return createDraft(consultationId, dateDebut, dateFin, motif);
     }
 
     @Override
@@ -126,7 +142,7 @@ public class CertificatServiceImpl implements CertificatService {
     }
 
     private String cleanMotif(String motif) {
-        if (motif == null || motif.isBlank()) return null;
+        if (motif == null || motif.isBlank()) throw new ServiceException("Le motif du certificat est obligatoire");
         String clean = motif.trim();
         if (clean.length() > 500) throw new ServiceException("Le motif ne peut pas dépasser 500 caractères");
         return clean;

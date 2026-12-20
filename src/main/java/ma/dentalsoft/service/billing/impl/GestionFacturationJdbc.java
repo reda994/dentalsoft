@@ -151,6 +151,19 @@ public final class GestionFacturationJdbc implements GestionFacturation {
         });
     }
 
+    @Override
+    public ma.dentalsoft.domain.printing.PrintDocument document(long id, Long paiement) {
+        return executer("BILLING_READ", () -> {
+            var facture = repository.facture(id, false);
+            if (facture.statut() != FactureEnregistree.Statut.VALIDEE)
+                throw new ServiceException("Seule une facture validée peut être imprimée.");
+            if (paiement == null) return DocumentsFacturation.facture(facture, repository.lignes(id));
+            var versement = repository.historique(id).stream().filter(p -> p.id() == paiement)
+                    .findFirst().orElseThrow(() -> new ServiceException("Paiement absent de cette facture."));
+            return DocumentsFacturation.recu(facture, versement);
+        });
+    }
+
     private Facture preparer(long id) throws SQLException {
         if (id <= 0 || !repository.verrouillerConsultationValidee(id)) {
             throw new ServiceException("La consultation doit exister et être validée.");

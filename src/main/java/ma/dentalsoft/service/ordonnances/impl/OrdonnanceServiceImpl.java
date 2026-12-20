@@ -7,6 +7,7 @@ import ma.dentalsoft.domain.ordonnances.Ordonnance;
 import ma.dentalsoft.domain.ordonnances.OrdonnanceStatut;
 import ma.dentalsoft.domain.ordonnances.Prescription;
 import ma.dentalsoft.domain.printing.PrintDocument;
+import ma.dentalsoft.dto.clinical.ConsultationDTO;
 import ma.dentalsoft.repository.api.medicaments.MedicamentRepo;
 import ma.dentalsoft.repository.api.ordonnances.OrdonnanceRepo;
 import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
@@ -50,6 +51,12 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     }
 
     @Override
+    public List<ConsultationDTO> findValidatedConsultationsForPatient(Long patientId) {
+        requireDoctor();
+        return consultationLookup.findValidatedForPatient(patientId);
+    }
+
+    @Override
     public List<Prescription> findPrescriptions(Long ordonnanceId) {
         requireDoctor();
         requireOrdonnance(ordonnanceId);
@@ -66,6 +73,14 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     }
 
     @Override
+    public Ordonnance createDraftForPatient(Long patientId, Long consultationId) {
+        requireDoctor();
+        if (!consultationLookup.belongsToPatientAndIsValidated(consultationId, patientId))
+            throw new ServiceException("La consultation sélectionnée n'appartient pas au patient ou n'est pas validée");
+        return ordonnanceRepo.createDraft(consultationId);
+    }
+
+    @Override
     public void addPrescription(Long ordonnanceId, Long medicamentId, int quantite,
                                 String frequence, int dureeJours) {
         requireDoctor();
@@ -74,8 +89,11 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
                 .noneMatch(medicament -> medicament.id().equals(medicamentId))) {
             throw new ServiceException("Sélectionnez un médicament actif");
         }
+        if (quantite <= 0) throw new ServiceException("La quantité doit être supérieure à zéro");
+        if (dureeJours <= 0) throw new ServiceException("La durée doit être supérieure à zéro");
+        if (frequence == null || frequence.isBlank()) throw new ServiceException("La fréquence est obligatoire");
         var prescription = new Prescription(null, ordonnanceId, medicamentId, null,
-                quantite, frequence == null ? "" : frequence.trim(), dureeJours);
+                quantite, frequence.trim(), dureeJours);
         if (!ordonnanceRepo.addPrescription(ordonnanceId, prescription)) {
             throw new ServiceException("Impossible d'ajouter la prescription : vérifiez le brouillon et le médicament actif");
         }

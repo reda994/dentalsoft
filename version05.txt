@@ -1,0 +1,15 @@
+Version 05 — M6 facturation — intégration et recette graphique
+
+Changements sur feature/M6-facturation
+ApplicationContext.java fournit le service de paiements M6 au rapport financier après initialisation de la facturation.
+FinancialReportServiceImpl.java lit les recettes via PaiementService.sumByPeriod. M1 continue de calculer charges et différence. Les recettes globales sont réservées au médecin par M6.
+MainWorkspaceFrame.java affiche Finances pour un médecin avec BILLING_READ. Le bouton Facturation reste accessible au médecin et à la secrétaire habilités.
+PatientManagementPanel.java ajoute Situation financière. La sélection est convertie en identifiant patient puis transmise à SituationPatientService. Les montants et compteurs restent séparés du DTO patient.
+
+Tests sur Windows avec Computer Use
+Compilation Maven JDK 27 réussie. Un lanceur temporaire sous target/uim6 a préparé des comptes fictifs, une facture et un paiement via les services dans une base MariaDB séparée. Il ouvre le vrai MainWorkspaceFrame après authentification par le service. Le formulaire de connexion et la saisie initiale des opérations ne font pas partie de cette recette graphique.
+Médecin — Finances, période du 1 au 20 décembre 2026. Recettes 300 DH, charges 0 DH, différence 300 DH.
+Gestion des patients — patient fictif 991, 850 MAD facturés, 300 payés, 550 restants et une facture impayée. Même résultat dans Facturation.
+Aperçu et impression avec Microsoft Print to PDF depuis les boutons M6. Facture-test-991.pdf contient les soins de 400 et 450 MAD. Recu-test-991.pdf correspond au paiement M6-TEST-300 par carte, auteur 2. Fichiers dans le dossier Rapport-DentalSoft-M6 à côté du dépôt. Chacun a une page, un en-tête PDF et une fin de fichier valide.
+Secrétaire — bouton Facturation visible, Finances absent. Administrateur — aucun des deux boutons.
+Aucune impression papier. Les comptes habituels et la base de travail n’ont pas été modifiés. Le test M3/M4 signalé en version04 reste hors périmètre. Les modifications restent locales.
