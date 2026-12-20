@@ -57,19 +57,26 @@ class PatientConsultationPickerTest {
                     new PatientSummaryDto(2L, "Beta", "Bob", LocalDate.of(1991, 1, 1), 35, null, null, false)),
                     0, 200, 2, 1);
         }
+        public PatientStatisticsDto statistics() { throw new UnsupportedOperationException(); }
+        public DossierMedicalDto dossierReference(long patientId) { throw new UnsupportedOperationException(); }
         public PatientDetailsDto create(PatientCreateRequest request) { throw new UnsupportedOperationException(); }
         public PatientDetailsDto findById(long id) { throw new UnsupportedOperationException(); }
         public long dossierIdForPatient(long id) { return id * 100; }
+        public DossierMedicalDto getDossier(long patientId) { throw new UnsupportedOperationException(); }
         public PatientDetailsDto update(long id, PatientUpdateRequest request) { throw new UnsupportedOperationException(); }
         public void archive(long id) { throw new UnsupportedOperationException(); }
         public void unarchive(long id) { throw new UnsupportedOperationException(); }
         public List<Antecedent> antecedentCatalog() { return List.of(); }
         public List<Antecedent> antecedentCatalogIncludingInactive() { return List.of(); }
+        public Antecedent createAntecedentCatalogItem(AntecedentCatalogRequest request) { throw new UnsupportedOperationException(); }
+        public Antecedent updateAntecedentCatalogItem(long id, AntecedentCatalogRequest request) { throw new UnsupportedOperationException(); }
         public List<DossierAntecedent> patientAntecedents(long patientId, boolean inactive) { return List.of(); }
         public void associateAntecedent(long patientId, long antecedentId, String risk, String comment) {}
         public void deactivateAntecedent(long patientId, long antecedentId) {}
         public void deactivateAntecedentCatalogItem(long antecedentId) {}
+        public void setAntecedentCatalogItemActive(long antecedentId, boolean active) { throw new UnsupportedOperationException(); }
         public PatientClinicalDataDto patientClinicalData(long patientId) { throw new UnsupportedOperationException(); }
         public PatientClinicalDataDto updatePatientClinicalData(long patientId, PatientClinicalDataUpdateRequest request) { throw new UnsupportedOperationException(); }
+        public List<PatientMedicalHistoryItemDto> medicalHistory(long patientId) { return List.of(); }
     }
 }

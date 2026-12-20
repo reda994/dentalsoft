@@ -96,6 +96,7 @@ class ConsultationPatientEligibilityTest {
         public ma.dentalsoft.dto.patient.response.PatientDetailsDto findById(long id) { throw new UnsupportedOperationException(); }
         public ma.dentalsoft.dto.patient.response.PatientPageDto search(String q, boolean a, int p, int s,
                 ma.dentalsoft.dto.patient.request.PatientSortField f, ma.dentalsoft.dto.patient.request.SortDirection d) { throw new UnsupportedOperationException(); }
+        public ma.dentalsoft.dto.patient.response.PatientStatisticsDto statistics() { throw new UnsupportedOperationException(); }
         public ma.dentalsoft.dto.patient.response.PatientDetailsDto update(long id, ma.dentalsoft.dto.patient.request.PatientUpdateRequest r) { throw new UnsupportedOperationException(); }
         public void archive(long id) { throw new UnsupportedOperationException(); }
         public void unarchive(long id) { throw new UnsupportedOperationException(); }

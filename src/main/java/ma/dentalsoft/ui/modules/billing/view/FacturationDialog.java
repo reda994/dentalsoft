@@ -55,6 +55,9 @@ public final class FacturationDialog extends JDialog {
         ajouter("Suivante", () -> { if (factures.size() == 50) charger(page + 1); });
         ajouter("Détail et paiements", this::details);
         ajouter("Situation patient", this::situation);
+        commandes.setLayout(new GridLayout(0, 4, 5, 5));
+        ajouter("Imprimer facture", () -> imprimer(selection().id(), null));
+        ajouter("Imprimer reçu", this::choisirRecu);
         if (peutModifier) {
             ajouter("Nouvelle facture", this::creer);
             ajouter("Valider", this::valider);
@@ -173,6 +176,25 @@ public final class FacturationDialog extends JDialog {
                 JOptionPane.showMessageDialog(this, "Facturé : " + resultat.facture() + " MAD\nPayé : "
                         + resultat.paye() + " MAD\nReste à payer : " + resultat.reste() + " MAD\n"
                         + resultat.facturesPayees() + " payée(s), " + resultat.facturesImpayees() + " impayée(s)"));
+    }
+
+    private void imprimer(long facture, Long paiement) {
+        traiter(() -> service.document(facture, paiement),
+                doc -> new ma.dentalsoft.ui.view.printing.HtmlPrintEngine().preview(this, doc));
+    }
+
+    private void choisirRecu() {
+        long id = selection().id();
+        traiter(() -> service.historique(id), paiements -> {
+            if (paiements.isEmpty()) {
+                erreur("Aucun paiement pour cette facture.");
+                return;
+            }
+            var choix = new JComboBox<String>();
+            for (var p : paiements) choix.addItem(p.date() + " — " + p.montant() + " MAD — " + p.reference());
+            if (JOptionPane.showConfirmDialog(this, choix, "Choisir le reçu", JOptionPane.OK_CANCEL_OPTION)
+                    == JOptionPane.OK_OPTION) imprimer(id, paiements.get(choix.getSelectedIndex()).id());
+        });
     }
 
     private void details() {

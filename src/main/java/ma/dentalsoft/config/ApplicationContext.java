@@ -1,6 +1,10 @@
+
+//had fichier prepare les composont et cree leur relation
 package ma.dentalsoft.config;
 
 import ma.dentalsoft.service.billing.api.GestionFacturation;
+import ma.dentalsoft.service.billing.api.SituationPatientService;
+import ma.dentalsoft.service.billing.api.PaiementService;
 import ma.dentalsoft.service.billing.impl.GestionFacturationJdbc;
 import ma.dentalsoft.repository.api.security.RoleRepo;
 import ma.dentalsoft.repository.api.security.UserRepo;
@@ -122,7 +126,7 @@ public class ApplicationContext {
             beans.put(ChargeRepo.class, chargeRepo);
             beans.put(ChargeService.class, new ChargeServiceImpl(chargeRepo, authorization));
             beans.put(FinancialReportRepo.class, reportRepo);
-            beans.put(FinancialReportService.class, new FinancialReportServiceImpl(reportRepo, authorization));
+
 
             var validatorClass = Class.forName(required(props, "service.loginFormValidator"));
             var encoderClass = Class.forName(required(props, "service.passwordEncoder"));
@@ -142,6 +146,10 @@ public class ApplicationContext {
             beans.put(AuthService.class, authService);
             beans.put(GestionFacturation.class,
                     new GestionFacturationJdbc(connection, txManager, authService::getCurrentPrincipal));
+            beans.put(SituationPatientService.class, beans.get(GestionFacturation.class));
+            beans.put(PaiementService.class, beans.get(GestionFacturation.class));
+            beans.put(FinancialReportService.class, new FinancialReportServiceImpl(reportRepo, authorization,
+                    getBean(PaiementService.class)));
 
             var loginControllerClass = Class.forName(required(props, "controller.loginController"));
             LoginController loginController = (LoginController) loginControllerClass

@@ -3,11 +3,6 @@ package ma.dentalsoft.service.clinical;
 import ma.dentalsoft.repository.mySql.clinical.ActeRepoImpl;
 import ma.dentalsoft.repository.mySql.clinical.ConsultationRepoImpl;
 import ma.dentalsoft.repository.mySql.clinical.InterventionRepoImpl;
-import ma.dentalsoft.repository.mySql.patient.DossierMedicalRepoImpl;
-import ma.dentalsoft.repository.mySql.patient.PatientRepoImpl;
-import ma.dentalsoft.repository.mySql.agenda.RdvRepoImpl;
-import ma.dentalsoft.repository.mySql.agenda.IndisponibiliteRepoImpl;
-import ma.dentalsoft.service.agenda.impl.AgendaServiceImpl;
 import ma.dentalsoft.service.clinical.api.ActeService;
 import ma.dentalsoft.service.clinical.api.ConsultationService;
 import ma.dentalsoft.service.clinical.api.InterventionService;
@@ -19,9 +14,9 @@ import ma.dentalsoft.service.patient.api.PatientService;
 import ma.dentalsoft.dto.patient.request.PatientSortField;
 import ma.dentalsoft.dto.patient.request.SortDirection;
 import ma.dentalsoft.dto.patient.response.PatientPageDto;
-import ma.dentalsoft.service.patient.impl.PatientServiceImpl;
 import ma.dentalsoft.service.ordonnances.api.ConsultationLookup;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
+import ma.dentalsoft.service.agenda.api.AgendaService;
 
 import java.sql.Connection;
 
@@ -33,26 +28,17 @@ public final class ClinicalModule {
     private final ConsultationLookup consultationLookup;
     private final PatientService patientService;
 
-    public ClinicalModule(Connection connection) {
-        this(connection, connection == null ? null : new JdbcTransactionManager(connection));
-    }
-
-    public ClinicalModule(Connection connection, JdbcTransactionManager transactionManager) {
-        this(connection, transactionManager, null);
-    }
-
-    public ClinicalModule(Connection connection, JdbcTransactionManager transactionManager, PatientService sharedPatientService) {
+    public ClinicalModule(Connection connection, PatientService patientService,
+                          AgendaService agendaService, JdbcTransactionManager transactionManager) {
         if (connection == null) throw new IllegalArgumentException("La connexion JDBC est obligatoire");
-        if (transactionManager == null) throw new IllegalArgumentException("Le gestionnaire de transaction est obligatoire");
+        if (patientService == null || agendaService == null || transactionManager == null)
+            throw new IllegalArgumentException("Les services partagés M2/M3 et le gestionnaire de transaction sont obligatoires");
         var acteRepo = new ActeRepoImpl(connection);
         var consultationRepo = new ConsultationRepoImpl(connection);
         var interventionRepo = new InterventionRepoImpl(connection);
-        patientService = sharedPatientService != null ? sharedPatientService : new PatientServiceImpl(
-                new PatientRepoImpl(connection), new DossierMedicalRepoImpl(connection), transactionManager);
 
+        this.patientService = patientService;
         acteService = new ActeServiceImpl(acteRepo);
-        var agendaService = new AgendaServiceImpl(new RdvRepoImpl(connection),
-                new IndisponibiliteRepoImpl(connection), transactionManager);
         consultationService = new ConsultationServiceImpl(consultationRepo, patientService, transactionManager, agendaService);
         consultationLookup = new ValidatedConsultationLookup(consultationService);
         interventionService = new InterventionServiceImpl(

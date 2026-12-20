@@ -9,6 +9,7 @@ import ma.dentalsoft.repository.mySql.medicaments.MedicamentRepoImpl;
 import ma.dentalsoft.repository.mySql.ordonnances.OrdonnanceRepoImpl;
 import ma.dentalsoft.service.certificats.impl.CertificatServiceImpl;
 import ma.dentalsoft.service.clinical.ClinicalModule;
+import ma.dentalsoft.service.agenda.api.AgendaService;
 import ma.dentalsoft.service.medicaments.impl.MedicamentServiceImpl;
 import ma.dentalsoft.service.ordonnances.impl.OrdonnanceServiceImpl;
 import ma.dentalsoft.service.shared.transaction.JdbcTransactionManager;
@@ -46,8 +47,8 @@ public final class DocumentationLauncher {
                     throw new IllegalStateException("La connexion partagée à MySQL n'est pas disponible");
 
                 JdbcTransactionManager transactions = context.getBean(JdbcTransactionManager.class);
-                ClinicalModule clinical = new ClinicalModule(connection, transactions,
-                        context.getBean(PatientService.class));
+                ClinicalModule clinical = new ClinicalModule(connection, context.getBean(PatientService.class),
+                        context.getBean(AgendaService.class), transactions);
                 var medicaments = new MedicamentServiceImpl(new MedicamentRepoImpl(connection));
                 var ordonnances = new OrdonnanceServiceImpl(new OrdonnanceRepoImpl(connection),
                         new MedicamentRepoImpl(connection), clinical.consultationLookup(), transactions);

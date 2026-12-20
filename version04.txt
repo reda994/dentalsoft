@@ -1,0 +1,26 @@
+Version 04 — DentalSoft — feature/M6-facturation
+
+J’ai mis à jour la branche locale jusqu’à eae342d puis d1dbc5e (origin/develop) par avance rapide. Les onze commits supplémentaires proviennent de develop. Aucun push.
+
+Périmètre M6
+BF-28 et BF-29. Le code existant vérifie la consultation validée, additionne les interventions, numérote la facture et empêche une seconde facture active. Il copie les lignes à la création et interdit leur édition. Le test vérifie que la modification ultérieure des interventions ne change pas la facture validée.
+BF-30. Le service verrouille la facture et contrôle le solde et la référence. Deux connexions ont tenté de verser 600 sur 850. Un seul versement a réussi. Les essais couvrent aussi 300 puis 550, le rejeu, les montants négatifs, nuls et excessifs.
+BF-31. Les sommes et compteurs sont calculés à la lecture. Le médecin peut consulter les recettes globales. La secrétaire peut encaisser. L’administrateur est exclu.
+BF-41. Le test refuse le motif vide et l’annulation après paiement, puis vérifie la refacturation après annulation sans paiement.
+
+Fichiers modifiés ou créés
+schema.sql intègre lignes_facture pour les nouvelles installations. Pour une base existante sans cette table, exécuter src/main/resources/facturation.sql dans dentalsoft_db. La base habituelle n’a pas été modifiée.
+SituationPatientService.java expose getSituation à M2 sans ajouter de données financières au dossier administratif.
+PaiementService.java expose sumByPeriod à M1, début inclus et fin exclue.
+GestionFacturation.java regroupe ces interfaces et ajoute document. Un identifiant de paiement absent demande la facture.
+ApplicationContext.java fournit les deux interfaces via la même instance JDBC. M1 conserve sa propre requête de recettes. Le branchement des écrans consommateurs M1/M2 reste à valider avec leurs responsables.
+GestionFacturationJdbc.java vérifie BILLING_READ, la validation de la facture et l’appartenance du versement avant impression.
+DocumentsFacturation.java produit les documents HTML de BF-35 avec échappement du texte. Le reçu reprend le paiement enregistré sans recalculer un solde ultérieur. Le nom du patient est lu depuis sa fiche actuelle.
+FacturationDialog.java ajoute deux boutons, le choix du paiement et l’aperçu partagé M5. La grille répartit les commandes sur plusieurs lignes.
+FacturationJdbcTest.java ajoute un scénario JUnit avec deux connexions, contrôle des documents et des droits, pagination et charge.
+
+Vérification
+JDK 27, Maven, MariaDB 10.4 isolée. Suite complète sur copie temporaire avec un dossier de démonstration, 16 réussites sur 17. ConsultationAgendaMySqlIntegrationTest échoue dans AgendaServiceImpl.transition, ligne 50. M4 demande le passage en cours sous un compte médecin, M3 réserve cette action à la secrétaire. Aucune règle M3/M4 modifiée.
+Dernier essai ciblé M6 réussi après isolation du nom de base. 1 000 patients et 10 000 factures de test supplémentaires. Deux pages de 50 impayés et une situation en 230 ms, mesure locale sans garantie sur une autre machine.
+Pour rejouer sur une instance jetable locale avec root sans mot de passe, importer des copies de schema.sql puis seed.sql en remplaçant dentalsoft_db par dentalsoft_m6_test dans les deux copies. Définir M6_TEST_PORT sur le port de cette instance et lancer mvn "-Dtest=FacturationJdbcTest" test sous JDK 27. Utiliser une base neuve à chaque essai. Le test est ignoré sans cette variable.
+Recette à terminer sur poste graphique avec médecin et secrétaire. Ouvrir Facturation, créer depuis une consultation validée, contrôler le détail, valider et imprimer. Encaisser deux fois avec deux références, choisir le premier reçu et vérifier l’aperçu et le rendu papier ou PDF. Vérifier aussi l’absence du bouton pour l’administrateur. Aucun test physique d’impression effectué.

@@ -13,5 +13,8 @@ public interface InterventionService {
     List<InterventionDTO> findByConsultationId(Long idConsultation);
     BigDecimal calculateSubtotal(Long idIntervention);
     BigDecimal calculateConsultationTotal(Long idConsultation);
+    /** Returns category statistics for the clinical dashboard. */
     List<ActeCategoryStatisticDTO> statisticsByActCategory();
+    /** Returns category statistics for validated consultations in one patient record. */
+    List<ActeCategoryStatisticDTO> statisticsByActCategoryForDossier(Long idDossier);
 }

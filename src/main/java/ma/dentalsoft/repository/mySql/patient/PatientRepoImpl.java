@@ -2,6 +2,7 @@ package ma.dentalsoft.repository.mySql.patient;
 
 import ma.dentalsoft.domain.enums.Sexe;
 import ma.dentalsoft.domain.patient.Patient;
+import ma.dentalsoft.domain.patient.PatientStatistics;
 import ma.dentalsoft.dto.patient.request.*;
 import ma.dentalsoft.repository.api.patient.PatientRepo;
 import ma.dentalsoft.repository.jdbc.JdbcUtil;
@@ -36,6 +37,23 @@ public final class PatientRepoImpl implements PatientRepo {
             ps.setBoolean(1, includeArchived); ps.setString(2, normalized); ps.setString(3, "%" + normalized + "%"); ps.setString(4, "%" + normalized + "%"); ps.setString(5, "%" + normalized + "%");
             try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getLong(1); }
         } catch (SQLException e) { throw JdbcUtil.dataAccessException("Erreur de comptage des patients", e); }
+    }
+
+    @Override public PatientStatistics statistics(java.time.LocalDate today) {
+        String sql = "SELECT COALESCE(SUM(sexe='HOMME'),0), COALESCE(SUM(sexe='FEMME'),0), " +
+                "COALESCE(SUM(date_naissance > ?),0), COUNT(*), " +
+                "COALESCE(SUM(created_at >= ? AND created_at < ?),0) FROM patients";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setDate(1, Date.valueOf(today.minusYears(18)));
+            ps.setTimestamp(2, Timestamp.valueOf(today.atStartOfDay()));
+            ps.setTimestamp(3, Timestamp.valueOf(today.plusDays(1).atStartOfDay()));
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return new PatientStatistics(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5));
+            }
+        } catch (SQLException e) {
+            throw JdbcUtil.dataAccessException("Erreur de calcul des statistiques patients", e);
+        }
     }
 
     @Override public Patient insert(Patient p) {
