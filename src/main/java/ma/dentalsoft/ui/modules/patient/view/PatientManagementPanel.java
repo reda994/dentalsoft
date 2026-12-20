@@ -37,12 +37,38 @@ public final class PatientManagementPanel extends JPanel {
         this.controller=controller;setLayout(new BorderLayout(12,12));setBackground(Theme.BACKGROUND);setBorder(new EmptyBorder(20,20,20,20));
         JLabel title=new JLabel("Gestion des patients");title.setFont(Theme.titleFont());title.setForeground(Theme.PRIMARY);
         JPanel tools=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));tools.setOpaque(false);tools.add(search);JButton find=Theme.secondaryButton("Rechercher");find.addActionListener(e->{page=0;reload();});search.addActionListener(e->{page=0;reload();});tools.add(find);tools.add(showArchived);showArchived.addActionListener(e->{page=0;reload();});JButton add=Theme.primaryButton("Nouveau patient");add.addActionListener(e->createPatient());add.setVisible(SessionManager.hasPrivilege("PATIENT_CREATE"));tools.add(add);
+        if (SessionManager.hasPrivilege("BILLING_READ") &&
+                SessionManager.getSession().role() != ma.dentalsoft.domain.enums.RoleType.ADMIN) {
+            JButton situation = Theme.secondaryButton("Situation financière");
+            situation.addActionListener(e -> showBalance());
+            tools.add(situation);
+        }
         JPanel north=new JPanel(new BorderLayout(8,12));north.setOpaque(false);north.add(title,BorderLayout.NORTH);north.add(tools,BorderLayout.CENTER);add(north,BorderLayout.NORTH);
         table.setRowHeight(28);table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);add(new JScrollPane(table),BorderLayout.CENTER);
         JPanel pager=new JPanel(new FlowLayout(FlowLayout.CENTER,8,0));pager.setOpaque(false);previousPage.addActionListener(e->{if(page>0){page--;reload();}});nextPage.addActionListener(e->{page++;reload();});pager.add(previousPage);pager.add(pageStatus);pager.add(nextPage);
         JPanel actions=new JPanel(new BorderLayout());actions.setOpaque(false);JPanel recordActions=new JPanel(new FlowLayout(FlowLayout.RIGHT));recordActions.setOpaque(false);JButton details=Theme.secondaryButton("Consulter / modifier");details.addActionListener(e->editPatient());recordActions.add(details);JButton antecedents=Theme.secondaryButton("Dossier médical");antecedents.addActionListener(e->manageAntecedents());antecedents.setVisible(SessionManager.hasPrivilege("CLINICAL_READ"));recordActions.add(antecedents);JButton archive=Theme.secondaryButton("Archiver / restaurer");archive.addActionListener(e->toggleArchive());archive.setVisible(SessionManager.hasPrivilege("PATIENT_ARCHIVE"));recordActions.add(archive);actions.add(pager,BorderLayout.CENTER);actions.add(recordActions,BorderLayout.EAST);add(actions,BorderLayout.SOUTH);reload();
     }
     private void reload(){try{var result=controller.search(search.getText(),showArchived.isSelected(),page,50,PatientSortField.NOM,SortDirection.ASC);if(result.totalPages()>0&&page>=result.totalPages()){page=(int)result.totalPages()-1;reload();return;}model.setRows(result.elements());long pages=result.totalPages();pageStatus.setText(pages==0?"Aucun résultat":"Page "+(page+1)+" / "+pages+" — "+result.totalElements()+" patient(s)");previousPage.setEnabled(page>0);nextPage.setEnabled(pages>0&&page+1<pages);}catch(RuntimeException ex){error(ex);}}
+    private void showBalance() {
+        int row = table.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Sélectionnez un patient.");
+            return;
+        }
+        long id = model.getPatientAt(table.convertRowIndexToModel(row)).id();
+        try {
+            var service = ma.dentalsoft.config.ApplicationContext.getInstance()
+                    .getBean(ma.dentalsoft.service.billing.api.SituationPatientService.class);
+            var result = service.getSituation(id);
+            JOptionPane.showMessageDialog(this, "Facturé : " + result.facture() + " MAD\nPayé : "
+                    + result.paye() + " MAD\nReste : " + result.reste() + " MAD\n"
+                    + result.facturesPayees() + " payée(s), " + result.facturesImpayees() + " impayée(s)",
+                    "Situation financière du patient #" + id, JOptionPane.INFORMATION_MESSAGE);
+        } catch (RuntimeException ex) {
+            error(ex);
+        }
+    }
+
     private void toggleArchive(){int row=table.getSelectedRow();if(row<0){JOptionPane.showMessageDialog(this,"Sélectionnez un patient.");return;}PatientSummaryDto patient=model.getPatientAt(table.convertRowIndexToModel(row));try{if(patient.archive())controller.unarchive(patient.id());else controller.archive(patient.id());reload();}catch(RuntimeException ex){error(ex);}}
     private void createPatient(){
         JTextField nom=new JTextField(),prenom=new JTextField(),dob=new JTextField(),cin=new JTextField(),passport=new JTextField(),tel=new JTextField(),email=new JTextField(),address=new JTextField(),profession=new JTextField(),insurance=new JTextField(),mutuelle=new JTextField(),emergencyName=new JTextField(),emergencyPhone=new JTextField();
