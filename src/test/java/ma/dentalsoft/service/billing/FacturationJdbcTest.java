@@ -37,6 +37,9 @@ class FacturationJdbcTest {
         var session = new AtomicReference<>(principal(3, RoleType.SECRETAIRE));
         try (var c = DriverManager.getConnection(URL,"root",""); var autre = DriverManager.getConnection(URL,"root","");
              var sql = c.createStatement()) {
+            try (var tables = c.getMetaData().getTables(c.getCatalog(), null, "lignes_facture", new String[]{"TABLE"})) {
+                if (!tables.next()) throw new AssertionError("Migration M6 absente : lignes_facture");
+            }
             sql.executeUpdate("INSERT INTO patients(id_patient,nom,prenom,date_naissance) VALUES (991,'Finance','Démo','1990-01-01')");
             sql.executeUpdate("INSERT INTO dossiers_medicaux(id_dossier,numero_dossier,id_patient) VALUES (991,'D-FIN',991)");
             sql.executeUpdate("INSERT INTO consultations(id_consultation,id_dossier,id_medecin,date_consultation,statut) VALUES (991,991,2,NOW(),'VALIDEE'),(992,991,2,NOW(),'VALIDEE'),(993,991,2,NOW(),'BROUILLON')");

@@ -141,14 +141,14 @@
                 <version>${maven.enforcer.plugin.version}</version>
                 <executions>
                     <execution>
-                        <id>verifier-jdk-21</id>
+                        <id>verifier-jdk-27</id>
                         <goals>
                             <goal>enforce</goal>
                         </goals>
                         <configuration>
                             <rules>
                                 <requireJavaVersion>
-                                    <version>[21,22)</version>
+                                    <version>27</version>
                                     <message>DentalSoft doit être construit avec le JDK 27.</message>
                                 </requireJavaVersion>
                             </rules>

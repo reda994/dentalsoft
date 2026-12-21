@@ -97,3 +97,24 @@ INSERT INTO actes (id_acte, libelle, categorie, prix_base, actif) VALUES
 (3, 'Extraction dentaire simple', 'Chirurgie', 450.00, TRUE),
 (4, 'Traitement de carie composite', 'Soins', 500.00, TRUE)
 ON DUPLICATE KEY UPDATE libelle=VALUES(libelle);
+
+-- 10. Patients de démonstration (données fictives, identifiants stables)
+INSERT INTO patients (id_patient, nom, prenom, date_naissance, sexe, cin, telephone, email, adresse, profession, groupe_sanguin, mutuelle, contact_urgence_nom, contact_urgence_telephone, archive) VALUES
+(9001, 'El Amrani', 'Sara', '1992-04-18', 'FEMME', 'TEST9001', '0611009001', 'sara.elamrani@example.test', 'Maarif, Casablanca', 'Enseignante', 'A_POSITIF', 'Mutuelle Démo', 'Nadia El Amrani', '0611009011', FALSE),
+(9002, 'Bennani', 'Youssef', '1985-11-03', 'HOMME', 'TEST9002', '0611009002', 'youssef.bennani@example.test', 'Agdal, Rabat', 'Commerçant', 'O_POSITIF', NULL, 'Karim Bennani', '0611009022', FALSE),
+(9003, 'Alaoui', 'Meryem', '2001-07-25', 'FEMME', 'TEST9003', '0611009003', 'meryem.alaoui@example.test', 'Bourgogne, Casablanca', 'Étudiante', 'INCONNU', NULL, 'Imane Alaoui', '0611009033', FALSE)
+ON DUPLICATE KEY UPDATE nom=VALUES(nom), prenom=VALUES(prenom), telephone=VALUES(telephone), archive=VALUES(archive);
+
+-- Dossiers liés au médecin de démonstration (dr.amine, id_utilisateur=2)
+INSERT INTO dossiers_medicaux (id_dossier, numero_dossier, id_patient, id_medecin_createur) VALUES
+(9001, 'DEMO-9001', 9001, 2),
+(9002, 'DEMO-9002', 9002, 2),
+(9003, 'DEMO-9003', 9003, 2)
+ON DUPLICATE KEY UPDATE numero_dossier=VALUES(numero_dossier), id_medecin_createur=VALUES(id_medecin_createur);
+
+-- Rendez-vous autour de la date actuelle (à ajuster si vous relancez le seed plus tard)
+INSERT INTO rdv (id_rdv, id_dossier, id_medecin, debut, fin, motif, statut) VALUES
+(9001, 9001, 2, '2026-12-21 09:00:00', '2026-12-21 09:30:00', 'Contrôle et détartrage', 'TERMINE'),
+(9002, 9002, 2, '2026-12-22 10:00:00', '2026-12-22 10:30:00', 'Douleur dentaire', 'CONFIRME'),
+(9003, 9003, 2, '2026-12-22 11:00:00', '2026-12-22 11:30:00', 'Consultation initiale', 'PLANIFIE')
+ON DUPLICATE KEY UPDATE id_dossier=VALUES(id_dossier), debut=VALUES(debut), fin=VALUES(fin), motif=VALUES(motif), statut=VALUES(statut);

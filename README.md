@@ -16,7 +16,17 @@ La configuration du dépôt contient uniquement des valeurs d'exemple. La config
 
 ## Base de données
 
-Exécutez `src/main/resources/schema.sql`, puis `src/main/resources/seed.sql` dans MySQL. Le seed crée les rôles, privilèges et comptes de démonstration.
+Pour une nouvelle base, exécutez `src/main/resources/schema.sql`, puis `src/main/resources/seed.sql`. `schema.sql` crée déjà `lignes_facture`.
+
+Pour une base existante dont `lignes_facture` manque, sauvegardez d’abord la base puis appliquez la migration M6 idempotente depuis PowerShell à la racine du dépôt :
+
+```powershell
+mysql -u root -p dentalsoft_db < src/main/resources/db/migration/V2__create_facturation_lines.sql
+```
+
+Adaptez `-u root -p` aux identifiants MySQL locaux. La commande ne supprime ni ne modifie les lignes existantes. Elle requiert que `factures` existe déjà. Pour vérifier la table et ses contraintes après migration : `SHOW CREATE TABLE lignes_facture;`.
+
+La migration n’est pas exécutée automatiquement au démarrage de l’application. Pour une base de test dédiée, créer d’abord `dentalsoft_m6_test`, importer `schema.sql` puis `seed.sql` dans cette base et définir `M6_TEST_PORT` sur le port MySQL. Les tests d’intégration écrivent dans cette base dédiée.
 
 ## Construire et lancer
 

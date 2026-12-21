@@ -19,8 +19,11 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class FacturationDialog extends JDialog {
+    private static final Logger LOGGER = Logger.getLogger(FacturationDialog.class.getName());
     private final GestionFacturation service;
     private final DefaultTableModel modele = new DefaultTableModel(
             new String[]{"N°", "Patient", "Statut", "Total MAD", "Payé MAD", "Reste MAD"}, 0) {
@@ -87,6 +90,7 @@ public final class FacturationDialog extends JDialog {
                     for (PatientSummaryDto value : get()) patient.addItem(new PatientChoice(value));
                     charger(0);
                 } catch (Exception ex) {
+                    LOGGER.log(Level.SEVERE, "Échec du chargement des patients pour la facturation", ex);
                     erreur("Impossible de charger les patients : " + ex.getMessage());
                 }
             }
@@ -97,7 +101,10 @@ public final class FacturationDialog extends JDialog {
         var bouton = Theme.secondaryButton(titre);
         bouton.addActionListener(e -> {
             if (!table.isEnabled()) return;
-            try { action.run(); } catch (IllegalArgumentException | ServiceException ex) { erreur(ex.getMessage()); }
+            try { action.run(); } catch (IllegalArgumentException | ServiceException ex) {
+                LOGGER.log(Level.WARNING, "Opération de facturation refusée", ex);
+                erreur(ex.getMessage());
+            }
         });
         commandes.add(bouton);
     }
@@ -106,7 +113,7 @@ public final class FacturationDialog extends JDialog {
         if (!table.isEnabled()) return;
         try {
             PatientChoice selected = (PatientChoice) patient.getSelectedItem();
-            Long filtre = selected == null || selected.patient() == null ? null : selected.patient().id();
+            Long filtre = patientFilterId(selected);
             boolean filtreImpayees = impayees.isSelected();
             traiter(() -> service.lister(filtre, filtreImpayees, numeroPage), resultat -> {
                 page = numeroPage;
@@ -117,13 +124,16 @@ public final class FacturationDialog extends JDialog {
                 }
                 statut.setText("Page " + (page + 1) + " · " + factures.size() + " facture(s)");
             });
-        } catch (IllegalArgumentException ex) { erreur(ex.getMessage()); }
+        } catch (IllegalArgumentException ex) {
+            LOGGER.log(Level.WARNING, "Filtre de facturation invalide", ex);
+            erreur(ex.getMessage());
+        }
     }
 
     private void creer() {
         String saisie = JOptionPane.showInputDialog(this, "Identifiant de la consultation validée");
         if (saisie == null) return;
-        long id = identifiant(saisie);
+        long id = consultationId(saisie);
         traiter(() -> service.creer(id), resultat -> charger(0));
     }
 
@@ -234,7 +244,13 @@ public final class FacturationDialog extends JDialog {
         throw new IllegalArgumentException("Saisissez un identifiant numérique positif.");
     }
 
-    private record PatientChoice(PatientSummaryDto patient) {
+    static Long patientFilterId(PatientChoice selected) {
+        return selected == null || selected.patient() == null ? null : selected.patient().id();
+    }
+
+    static long consultationId(String texte) { return identifiant(texte); }
+
+    record PatientChoice(PatientSummaryDto patient) {
         @Override public String toString() { return patient == null ? "Tous les patients" : patient.id() + " — " + patient.prenom() + " " + patient.nom(); }
     }
 
@@ -258,6 +274,7 @@ public final class FacturationDialog extends JDialog {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException ex) {
                     var cause = ex.getCause();
+                    LOGGER.log(Level.SEVERE, "Échec d’une opération JDBC de facturation", cause == null ? ex : cause);
                     if (isDisplayable()) erreur(cause instanceof ServiceException
                             && !(cause.getCause() instanceof java.sql.SQLException && cause.getMessage().startsWith("Échec de la transaction"))
                             ? cause.getMessage() : "L’opération a échoué. Vérifiez la connexion et le schéma de facturation.");
